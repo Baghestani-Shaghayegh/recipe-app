@@ -37,10 +37,10 @@ export type RecipePick = {
 };
 
 /**
- * Your recipes as a grid with search and filters: the Recipes tab, the page for choosing a
- * recipe for the meal plan (`pick`), and What can I make (`match`), opened from the Pantry tab.
+ * Your recipes as a grid with search and filters: the Recipes tab, and the page for choosing a
+ * recipe for the meal plan (`pick`).
  */
-export function RecipeBrowser({ pick, match }: { pick?: RecipePick; match?: boolean }) {
+export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
   const c = useTheme();
   const { recipes, loaded } = useRecipes();
   const [query, setQuery] = useState('');
@@ -54,7 +54,7 @@ export function RecipeBrowser({ pick, match }: { pick?: RecipePick; match?: bool
 
   const { pantry } = useKitchen();
   // What can I make: recipes you can make now, then ones missing only 1–2 things.
-  const matchPantry = !!match;
+  const [matchPantry, setMatchPantry] = useState(false);
   const pantryEmpty = matchPantry && !pantry.length;
 
   const tagOptions = useMemo(() => allTags(recipes), [recipes]);
@@ -95,6 +95,13 @@ export function RecipeBrowser({ pick, match }: { pick?: RecipePick; match?: bool
       : []),
   ];
   const filterToggles: FilterToggle[] = [
+    {
+      key: 'match',
+      label: 'What can I make now',
+      section: 'Pantry',
+      on: matchPantry,
+      onChange: setMatchPantry,
+    },
     ...(Features.favoritesAndRatings
       ? [
           {
@@ -203,7 +210,7 @@ export function RecipeBrowser({ pick, match }: { pick?: RecipePick; match?: bool
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       />
-      {pick || match ? null : (
+      {pick ? null : (
         <Pressable
           onPress={() => setAdding(true)}
           accessibilityRole="button"
@@ -215,7 +222,7 @@ export function RecipeBrowser({ pick, match }: { pick?: RecipePick; match?: bool
           <Ionicons name="add" size={32} color={c.accentText} />
         </Pressable>
       )}
-      {pick || match ? null : <AddRecipeMenu visible={adding} onClose={closeAdding} />}
+      {pick ? null : <AddRecipeMenu visible={adding} onClose={closeAdding} />}
     </View>
   );
 }

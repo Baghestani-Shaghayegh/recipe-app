@@ -79,6 +79,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="pantry"
+        options={{ title: 'My pantry', tabBarLabel: 'Pantry', tabBarIcon: icon('basket-outline') }}
+      />
+      <Tabs.Screen
         name="shopping"
         options={{
           title: 'Shopping list',

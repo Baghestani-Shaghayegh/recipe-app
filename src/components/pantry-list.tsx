@@ -10,7 +10,7 @@ import { useKitchen } from '@/store/kitchen';
 
 /**
  * The pantry: what you have at home. Used on its own screen and inside the Cook tab.
- * `onSeeRecipes` shows a "See what I can make" link (e.g. to switch back to suggestions).
+ * `onSeeRecipes` shows a "What can I make" button at the top.
  */
 export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
   const c = useTheme();
@@ -30,6 +30,9 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
 
   const header = (
     <View style={styles.header}>
+      {onSeeRecipes ? (
+        <Button label="What can I make" onPress={onSeeRecipes} disabled={!pantry.length} />
+      ) : null}
       <Text style={[styles.intro, { color: c.textSecondary }]}>
         Add what you have at home. Salt, pepper, oil and water are always counted as there.
       </Text>
@@ -51,11 +54,6 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
         <Button label="Add" onPress={add} disabled={!text.trim()} />
       </View>
       {message ? <Text style={[styles.message, { color: c.textSecondary }]}>{message}</Text> : null}
-      {pantry.length && onSeeRecipes ? (
-        <Pressable onPress={onSeeRecipes} accessibilityRole="link">
-          <Text style={[styles.link, { color: c.accent }]}>See what I can make →</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 

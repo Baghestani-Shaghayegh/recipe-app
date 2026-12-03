@@ -37,10 +37,10 @@ export type RecipePick = {
 };
 
 /**
- * Your recipes as a grid with search and filters: the Recipes tab, and the page for choosing a
- * recipe for the meal plan (`pick`).
+ * Your recipes as a grid with search and filters: the Recipes tab, the page for choosing a
+ * recipe for the meal plan (`pick`), and What can I make (`match`), opened from the Pantry tab.
  */
-export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
+export function RecipeBrowser({ pick, match }: { pick?: RecipePick; match?: boolean }) {
   const c = useTheme();
   const { recipes, loaded } = useRecipes();
   const [query, setQuery] = useState('');
@@ -53,8 +53,8 @@ export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
   const closeAdding = useCallback(() => setAdding(false), []);
 
   const { pantry } = useKitchen();
-  // Match my pantry: recipes you can make now, then ones missing only 1–2 things.
-  const [matchPantry, setMatchPantry] = useState(false);
+  // What can I make: recipes you can make now, then ones missing only 1–2 things.
+  const matchPantry = !!match;
   const pantryEmpty = matchPantry && !pantry.length;
 
   const tagOptions = useMemo(() => allTags(recipes), [recipes]);
@@ -131,37 +131,10 @@ export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
         style={[styles.search, { color: c.text, backgroundColor: c.card, borderColor: c.border }]}
       />
       <FilterBar groups={filterGroups} toggles={filterToggles} resultCount={visible.length} />
-      <View style={styles.pantryRow}>
-        <Pressable
-          onPress={() => setMatchPantry((on) => !on)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: matchPantry }}
-          style={({ pressed }) => [
-            styles.matchButton,
-            {
-              backgroundColor: matchPantry ? c.accent : c.chip,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}>
-          <Ionicons
-            name={matchPantry ? 'checkmark-circle' : 'basket-outline'}
-            size={18}
-            color={matchPantry ? c.accentText : c.text}
-          />
-          <Text style={[styles.matchText, { color: matchPantry ? c.accentText : c.text }]}>
-            Match my pantry
-          </Text>
-        </Pressable>
-        <Pressable onPress={() => router.push('/pantry')} hitSlop={8} accessibilityRole="link">
-          <Text style={[styles.pantryLink, { color: c.accent }]}>
-            My pantry ({pantry.length}) ›
-          </Text>
-        </Pressable>
-      </View>
       {pantryEmpty ? (
         <View style={[styles.pantryNote, { backgroundColor: c.chip }]}>
           <Text style={[styles.emptyText, { color: c.text }]}>Your pantry is empty.</Text>
-          <Button label="Fill my pantry" onPress={() => router.push('/pantry')} />
+          <Button label="Fill my pantry" onPress={() => router.navigate('/pantry')} />
         </View>
       ) : null}
     </View>
@@ -230,7 +203,7 @@ export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       />
-      {pick ? null : (
+      {pick || match ? null : (
         <Pressable
           onPress={() => setAdding(true)}
           accessibilityRole="button"
@@ -242,7 +215,7 @@ export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
           <Ionicons name="add" size={32} color={c.accentText} />
         </Pressable>
       )}
-      {pick ? null : <AddRecipeMenu visible={adding} onClose={closeAdding} />}
+      {pick || match ? null : <AddRecipeMenu visible={adding} onClose={closeAdding} />}
     </View>
   );
 }
@@ -288,22 +261,6 @@ const styles = StyleSheet.create({
   },
   pickList: { paddingBottom: Spacing.six },
   filters: { gap: Spacing.three, marginBottom: Spacing.two },
-  pantryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  matchButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-  },
-  matchText: { fontSize: 15, fontWeight: '600' },
-  pantryLink: { fontSize: 15, fontWeight: '600' },
   pantryNote: { borderRadius: 14, padding: Spacing.four, gap: Spacing.three },
   pantryLine: { fontSize: 13, fontWeight: '600', marginTop: -Spacing.one },
   bannerText: { fontSize: 14, lineHeight: 20 },

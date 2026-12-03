@@ -234,9 +234,7 @@ export default function ShoppingScreen() {
         {items.length || listExtras.length ? (
           <View style={styles.summary}>
             <Text style={[styles.summaryText, { color: c.textSecondary }]}>
-              {toBuy
-                ? `${toBuy} item${toBuy === 1 ? '' : 's'} to buy`
-                : 'Everything’s ticked'}
+              {toBuy ? `${toBuy} item${toBuy === 1 ? '' : 's'} to buy` : 'Everything’s ticked'}
             </Text>
             <Pressable onPress={clearList} hitSlop={8} accessibilityRole="button">
               <Text style={[styles.summaryText, styles.clearText, { color: c.accent }]}>

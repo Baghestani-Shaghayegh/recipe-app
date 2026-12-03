@@ -3,7 +3,16 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextStyle,
+  View,
+} from 'react-native';
 
 import { Toast, type ToastMessage } from '@/components/toast';
 import { Button, confirm, SectionTitle } from '@/components/ui';
@@ -175,7 +184,8 @@ export default function ShoppingScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Tabs.Screen options={{ headerRight }} />
 
-        <View style={styles.addRow}>
+        <View style={[styles.addBox, { backgroundColor: c.card, borderColor: c.border }]}>
+          <Ionicons name="add-circle-outline" size={22} color={c.textSecondary} />
           <TextInput
             value={text}
             onChangeText={setText}
@@ -184,22 +194,36 @@ export default function ShoppingScreen() {
             returnKeyType="done"
             placeholder="Add an item, e.g. tomatoes"
             placeholderTextColor={c.textSecondary}
-            style={[
-              styles.input,
-              { color: c.text, backgroundColor: c.card, borderColor: c.border },
-            ]}
+            accessibilityLabel="Add an item"
+            style={[styles.input, { color: c.text }, NO_WEB_OUTLINE]}
           />
-          <Button label="Add" onPress={add} disabled={!text.trim()} />
+          {text.trim() ? (
+            <Pressable
+              onPress={add}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Add"
+              style={({ pressed }) => [
+                styles.addButton,
+                { backgroundColor: c.accent, opacity: pressed ? 0.8 : 1 },
+              ]}>
+              <Ionicons name="arrow-up" size={18} color={c.accentText} />
+            </Pressable>
+          ) : null}
         </View>
 
         {items.length || listExtras.length ? (
-          <Pressable
-            onPress={clearList}
-            hitSlop={8}
-            accessibilityRole="button"
-            style={styles.clearList}>
-            <Text style={[styles.clearListText, { color: c.textSecondary }]}>Clear list</Text>
-          </Pressable>
+          <View style={styles.summary}>
+            <Text style={[styles.summaryText, { color: c.textSecondary }]}>
+              {items.length + listExtras.length} item
+              {items.length + listExtras.length === 1 ? '' : 's'} to buy
+            </Text>
+            <Pressable onPress={clearList} hitSlop={8} accessibilityRole="button">
+              <Text style={[styles.summaryText, styles.clearText, { color: c.accent }]}>
+                Clear list
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
 
         {nothingPlanned ? (
@@ -320,11 +344,13 @@ function ItemRow({
   );
 }
 
+// The add box's border shows focus; the browser's own outline is turned off.
+const NO_WEB_OUTLINE = (
+  Platform.OS === 'web' ? { outlineStyle: 'none' } : null
+) as TextStyle | null;
+
 const styles = StyleSheet.create({
   listActions: { marginTop: Spacing.two },
-  // A small text link above the list, so it's not tapped by accident.
-  clearList: { alignSelf: 'flex-end', marginTop: -Spacing.two },
-  clearListText: { fontSize: 14, fontWeight: '600' },
   screen: { flex: 1 },
   forRecipes: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
@@ -337,15 +363,33 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingBottom: Spacing.six,
   },
-  addRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
-  input: {
-    flex: 1,
+  addBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 12,
-    fontSize: 16,
+    borderRadius: 16,
+    paddingLeft: Spacing.three,
+    paddingRight: 6,
+    minHeight: 52,
   },
+  // The box's border is enough; the browser's own focus outline is turned off.
+  input: { flex: 1, fontSize: 16, paddingVertical: 12, outlineWidth: 0 },
+  addButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summary: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: -Spacing.two,
+  },
+  summaryText: { fontSize: 14 },
+  clearText: { fontWeight: '600' },
   note: { fontSize: 14, lineHeight: 20 },
   section: { gap: Spacing.one },
   empty: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.five },

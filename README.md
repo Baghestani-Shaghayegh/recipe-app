@@ -6,19 +6,20 @@ See [FEATURES.md](FEATURES.md) for the full plan.
 ## Version 1 (what's switched on)
 
 The first release does one job: **save recipes from anywhere, decide what to cook, and buy
-what's missing.** Three tabs:
+what's missing.** Three tabs: Plan · Recipes · Shopping.
 
+- **Plan:** breakfast, lunch and dinner for each day, and a *Review* to shop for them (see
+  *Meal plan* below).
 - **Recipes:** your recipes, search, category (Breakfast, Lunch, Dinner, Snack, Baking) and time
-  filters. **Import** from an Instagram, TikTok or YouTube link, any recipe website, pasted
-  text, or **a photo of a cookbook page or handwritten card** (read on the phone). A recipe page
+  filters. **Match my pantry** shows what you can make now, then recipes missing only 1–2
+  things ("Missing: bread, eggs"); *My pantry* next to it is where you list what you have.
+  **Import** from an Instagram, TikTok or YouTube link, any recipe website, pasted text, or **a photo of a cookbook page or handwritten card** (read on the phone). A recipe page
   has two buttons, *Start cooking* and *+ Shopping list*; sharing, "I cooked this" and delete are
   in the ⋯ menu. Calories, protein, carbs and fat per serving are estimated.
-- **Cook:** *What can I make* (ready to cook, or missing just 1–2 things, with category and time
-  filters) and *My pantry* on the same screen.
 - **Shopping:** everything the recipes you're shopping for need, minus your pantry.
 
 Everything else described below is built and tested but **switched off** in
-`src/constants/features.ts` (Discover videos, accounts and sync, meal plan, diet filters,
+`src/constants/features.ts` (Discover videos, accounts and sync, the separate Cook tab, diet filters,
 ratings, unit switch, substitutions, suggestions, best-before dates, extra nutrients, backup).
 Turn one back on by changing its line to `true`.
 
@@ -31,7 +32,8 @@ paste the text instead. The cleanup of recognised text is in `src/lib/ocr.ts`.
 
 - Add, edit and delete recipes: name, photo, category, tags, prep/cook time, servings,
   ingredients, steps, notes and source link
-- Search by name, ingredient or tag
+- Search by name, ingredient or tag (accents and plurals don't matter: "creme" finds "Crème",
+  "tomatoes" finds "tomato")
 - Filter by category, total time (≤ 15 / 30 / 60 min) and tags
 - Recipes are saved on the device (AsyncStorage; `localStorage` on web)
 
@@ -39,7 +41,8 @@ paste the text instead. The cleanup of recognised text is in `src/lib/ocr.ts`.
 
 - **Pantry:** list what you have at home (salt, pepper, oil and water are assumed)
 - **Cook** ("What can I make?"): recipes you can make with your pantry, plus ones missing only 1–2 ingredients,
-  with category and time filters. "egg" matches "3 eggs", "lentils" matches "red lentils", etc.
+  with category and time filters. "egg" matches "3 eggs", "lentils" matches "red lentils",
+  "chicken" matches "chicken breast", but "chicken stock" doesn't count as chicken, etc.
 - **Make next:** a to-cook list you can reorder; "Cooked" moves a recipe to your history
 - Recipe pages show which ingredients you have and how often you've cooked it
 
@@ -50,7 +53,7 @@ paste the text instead. The cleanup of recognised text is in `src/lib/ocr.ts`.
 - Converts cups / tbsp / tsp / g / oz / lb / pieces / cans to grams per food
 - Shows which ingredients weren't counted and a per-ingredient breakdown
 - You can type in your own numbers for any recipe; they replace the estimate
-- Recipe cards show calories per serving (`~` means estimated)
+- Recipe cards show the total time and calories per serving (`~` means estimated)
 - Recipe pages also show estimated **fiber, sugar and sodium** per serving (`src/lib/foods-micro.ts`,
   rounded typical values per 100 g). Not yet: vitamins and minerals other than sodium
 
@@ -67,10 +70,12 @@ paste the text instead. The cleanup of recognised text is in `src/lib/ocr.ts`.
 
 ## Shopping list
 
-- **Shopping tab:** everything your Make next recipes need, minus what's in your pantry
-  (salt, pepper, oil and water are skipped), grouped by store section
-- The same ingredient from several recipes is added up (2 eggs + 3 eggs → 5 eggs; 1 cup + 2 tbsp
-  milk → 266 ml) and shows which recipes need it
+- **Shopping tab:** what your recipes need (from *+ Shopping list* on a recipe, and meals added
+  from the Plan's *Review*), grouped by store section. Just the things to buy, without amounts.
+- Anything in your pantry is left out, and drops off as soon as you add it to the pantry; salt,
+  pepper, oil and water are skipped too
+- Each ingredient is on the list once, however many recipes need it, with the recipes under it;
+  typing something that's already there isn't added again
 - Tick items as you shop; *Done* puts ticked items in your pantry, so they drop off the list
 - Add your own items (e.g. paper towels); *Copy* puts the list on the clipboard to send or paste
 
@@ -165,11 +170,45 @@ Code: `src/lib/supabase.ts` (small client over Supabase's REST API, no extra pac
 
 ## Meal plan
 
-- **Plan tab:** a Monday–Sunday week with ‹ › to move between weeks. Tap *+ Add* on a day, search
-  your recipes and tap one to plan it; *Remove* takes it off again. Today is highlighted.
-- Recipes planned for today or later are added to the **Shopping list** together with Make next
-  (a recipe in both is counted once). Past days no longer add anything.
-- Saved on the device (`plan.v1`); logic in `src/lib/plan.ts`.
+- **Plan tab:** the week's dates across the top (‹ › for other weeks, dots show how many meals
+  a day has). Tap a day to see its **Breakfast**, **Lunch** and **Dinner**.
+- *Add meal* opens your recipes (the same grid, search and filters as the Recipes tab), starting
+  on that meal's category; tap one to plan it. Tap a planned meal to open the recipe; its ⋯
+  button (or holding the card) lets you choose another recipe or remove it.
+- **Meal prep:** the *Meal prep* strip along the bottom of a planned meal (on a batch it shows
+  *Cook 8 servings · 2 left*). Choose how many servings to cook, how many people eat, and which
+  breakfasts, lunches and dinners of the next 7 days eat the leftovers.
+- **How long it keeps** is worked out by the app from fixed food-safety rules, for food cooled
+  and kept in the fridge (4 °C or below): dishes with cooked rice 1 day after the cooking day
+  (the UK NHS/FSA say eat cooked rice within a day), everything else 3 days (USDA/FSIS say
+  3–4). Rice is found by name (rice, basmati, arborio…) or dish (biryani, polo, risotto,
+  paella, sushi…), but not rice noodles, vinegar, paper, flour or wine. The meal prep setup
+  shows *Eat by Tue*; *Change* next to it opens − / + for what only the cook knows (e.g. it
+  sat out). These are general guidelines; how food was cooled and stored matters too.
+- *Add meal* opens on an *In your fridge* tab (next to *Recipes*) when there are leftovers to eat:
+  one card per batch with the day it was cooked, its servings and "4 left · eat by Tue" (red
+  "Too old to eat" after). Two batches of the same dish say which day each was cooked, and the
+  one to eat first is listed first.
+- Planning leftovers after the good-until day is allowed but asks first ("Lentil Soup should be
+  eaten by Mon. Plan it for Tue anyway?"); those squares in the grid have a red dashed border.
+  Bowls show the servings: full ones are planned, empty ones are left. You can only pick as many
+  meals as the servings cover. The cooking meal gets a *Meal prep* label and opens at the batch size, so
+  cooking mode has the right amounts; leftover meals say *Leftovers · From Sunday* and add
+  nothing to the shopping list. *Finished it* (in the meal prep sheet, under Save) is for a
+  batch that ran out early: its leftover meals from today on are freed up. Saved as
+  `batches.v1`; logic in `src/lib/plan.ts`, screens in `src/components/meal-prep.tsx`.
+- From a recipe page: ⋯ → *Add to meal plan*, pick a day in the next two weeks and a meal.
+- **Shopping for it:** the bar at the bottom says how many ingredients are missing
+  ("Missing 9 ingredients"). *Review* lists what they need (for *Today*,
+  the *Next 3 days* or the *Rest of week*), grouped by store section, minus your pantry and the basics. Untick what you don't need and
+  add the rest to the Shopping list; those meals are then marked as shopped so they aren't
+  added again (✕ on a recipe on the Shopping tab takes it off and lets you review it again). Planned meals don't go onto the list on their own.
+- Saved on the device (`plan.v1`, older plans are converted; `planShopped.v1`); logic in
+  `src/lib/plan.ts` and `mealsShopping` in `src/lib/shopping.ts`.
+- **The day's nutrition:** under the day, a ring shows its calories and two bars its protein and
+  fat (one serving of each planned meal), filling up towards your daily goals. Tap it to set
+  them; goals you leave empty use typical amounts (2,000 kcal, 100 g protein, 78 g fat). Meal
+  cards themselves don't show calories. Code: `src/components/day-nutrition.tsx`.
 
 ## Favorites and ratings
 
@@ -211,10 +250,12 @@ Code: `src/lib/supabase.ts` (small client over Supabase's REST API, no extra pac
 ## Cooking mode and timers
 
 - *Start cooking* on a recipe page: one step at a time in big text, *Back* / *Next step*, and the
-  screen stays on. *Show ingredients* lists them at the serving size you picked.
-- Times in a step ("simmer 30 minutes", "fry 5-7 min") get a *Start timer* button (a range uses the
-  shorter time). Several timers can run at once; they vibrate when time is up. Timers only run
-  while the cooking screen is open; there are no notifications when the app is in the background.
+  screen stays on. *Done* on the last step asks whether to mark the recipe as cooked today (which
+  also takes it off the shopping list). *Show ingredients* lists them at the serving size you picked.
+- Times in a step ("simmer 30 minutes", "fry 5-7 min", "bake 1½ hours", "1 hour 30 minutes",
+  "half an hour") get a *Start timer* button (a range uses the shorter time). Several timers can run at once; they vibrate when time is up. Timers only run
+  while the cooking screen is open, so *Done* asks first while one is running (swiping back
+  doesn't ask yet); there are no notifications when the app is in the background.
   Logic in `src/lib/timers.ts`.
 
 ## Backup
@@ -286,10 +327,9 @@ see, post, like, report and delete what.
 
 Not yet (each needs something the app doesn't have on its own):
 
-- **AI parsing of unstructured captions, and reading what's said in a reel:** need an AI/speech
-  service with a secret key, which must live on a server, not in the app.
-- **Scanning a cookbook page or handwritten recipe:** needs text recognition (a native module,
-  so a development build, or an online service).
+- **Reading what's said in a reel:** needs a speech-to-text service with a secret key, which
+  must live on a server, not in the app. (Captions are read by the smart reader, and photos of
+  paper recipes by on-device text recognition; see above.)
 - **Receiving links from the Instagram / TikTok / YouTube share sheet:** needs a development
   build, not Expo Go.
 - **Vitamins and minerals** other than sodium in the nutrition estimate.

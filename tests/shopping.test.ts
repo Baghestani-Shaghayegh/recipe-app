@@ -7,6 +7,10 @@ import type { Recipe } from '../src/lib/recipe.ts';
 import {
   buildShoppingList,
   formatAmount,
+  mealsShopping,
+  shoppingKey,
+  shoppingParts,
+  shoppingRecipes,
   shoppingListText,
   shoppingName,
 } from '../src/lib/shopping.ts';
@@ -76,7 +80,7 @@ test('adds up the same ingredient across recipes and skips pantry and staples', 
   assert.equal(m.lamb.quantity, '654 g'); // 200 g + 1 lb, mixed units -> grams
   assert.equal(m.milk.quantity, '266 ml'); // 1 cup + 2 tbsp
   assert.equal(m.herbs.quantity, undefined);
-  assert.equal(m.herbs.section, 'Other');
+  assert.equal(m.herbs.section, 'Produce');
 });
 
 test('same unit stays in that unit; different kinds of amount are listed together', () => {
@@ -109,5 +113,125 @@ test('text version is grouped by section in store order', () => {
     ],
     STORE_SECTIONS,
   );
-  assert.equal(text, 'Produce\n- 3 onions\n\nDairy & eggs\n- 5 eggs\n\nOther\n- fresh herbs');
+  assert.equal(text, 'Fruit & veg\n- 3 onions\n\nDairy & eggs\n- 5 eggs\n\nOther\n- fresh herbs');
+});
+
+test('planned meals: a recipe planned twice counts twice, pantry items are listed apart', () => {
+  const omelette = recipe('Omelette', '3 eggs\n1 tbsp butter\n1 bunch fresh herbs\nsalt');
+  const soup = recipe('Soup', '1 cup red lentils\n2 tomatoes\n1 onion');
+  const { items, have } = mealsShopping([omelette, soup, omelette], ['butter', 'onions']);
+  const list = byName(items);
+  assert.equal(list['eggs'].quantity, '6');
+  assert.equal(list['herbs'].quantity, '2 bunches');
+  assert.deepEqual(list['eggs'].recipes, ['Omelette']);
+  assert.equal(list['butter'], undefined);
+  assert.deepEqual(have, ['butter', 'onion']);
+});
+
+test('the list has each ingredient once, amounts added up, and nothing from the pantry', () => {
+  const omelette = recipe('Omelette', '3 eggs\n1 tbsp butter\n2 ripe tomatoes, chopped');
+  const soup = recipe('Soup', '2 tomatoes\n1 onion\n1 egg');
+  const byId = new Map([omelette, soup].map((r) => [r.id, r]));
+  const planned = [
+    { day: '2026-10-21', recipeId: 'Soup', skip: [] },
+    { day: '2026-10-19', recipeId: 'Omelette', skip: [] }, // yesterday: left out
+  ];
+  const list = byName(
+    buildShoppingList(shoppingRecipes(['Omelette', 'Soup'], planned, byId, '2026-10-20'), [
+      'onion',
+    ]),
+  );
+  assert.equal(list['eggs'].quantity, '4');
+  assert.equal(list['tomatoes'].quantity, '4');
+  assert.equal(list['onion'], undefined);
+  assert.deepEqual(Object.keys(list).sort(), ['butter', 'eggs', 'tomatoes']);
+});
+
+test('shoppingRecipes: planned twice counts twice, unticked ingredients stay off', () => {
+  const soup = recipe('Soup', '1 cup red lentils\n1 tbsp cumin');
+  const byId = new Map([[soup.id, soup]]);
+  const planned = [
+    { day: '2026-10-21', recipeId: 'Soup', skip: [shoppingKey('cumin')] },
+    { day: '2026-10-22', recipeId: 'Soup', skip: [] },
+    { day: '2026-10-22', recipeId: 'deleted', skip: [] },
+  ];
+  // Soup is on Make next too, but it's already there from the plan.
+  const list = byName(
+    buildShoppingList(shoppingRecipes(['Soup'], planned, byId, '2026-10-20'), []),
+  );
+  assert.equal(list['red lentils'].quantity, '2 cups');
+  assert.equal(list['cumin'].quantity, '1 tbsp');
+  assert.equal(shoppingKey('2 Ripe Tomatoes, chopped'), shoppingKey('tomato'));
+});
+
+test('shopping names say what to buy, without amounts written any way', () => {
+  for (const line of [
+    'spring onions x 3',
+    '3 x spring onions',
+    '2-3 spring onions',
+    'Spring onions: 3',
+    'three spring onions',
+    '3 stalks spring onions',
+    'a handful of spring onions',
+  ]) {
+    assert.equal(shoppingName(line), 'spring onions', line);
+  }
+  assert.equal(shoppingName('2 cloves garlic'), 'garlic');
+});
+
+test('an ingredient with "and" is two things to buy, unless it is one dish', () => {
+  assert.deepEqual(shoppingParts('chopped parsley and chives'), ['parsley', 'chives']);
+  assert.deepEqual(shoppingParts('salt & pepper'), ['salt', 'pepper']);
+  assert.deepEqual(shoppingParts('sweet and sour sauce'), ['sweet and sour sauce']);
+  assert.deepEqual(shoppingParts('red lentils'), ['red lentils']);
+  const herbs = recipe('Omelette', '2 tbsp chopped parsley and chives\nsalt and pepper');
+  assert.deepEqual(
+    buildShoppingList([herbs], ['chives']).map((i) => i.name),
+    ['parsley'],
+  );
+});
+
+test('foods the table does not know still land in a sensible section', () => {
+  const r = recipe(
+    'Mix',
+    '1 l vegetable stock\n500 g lamb mince\n2 salmon fillets\n4 tortillas\n100 g halloumi\n1 bag rocket\n1 tsp sumac\n1 jar mystery thing',
+  );
+  assert.deepEqual(
+    buildShoppingList([r], []).map((i) => [i.name, i.section]),
+    [
+      ['vegetable stock', 'Pantry'],
+      ['lamb mince', 'Meat & fish'],
+      ['salmon fillets', 'Meat & fish'],
+      ['tortillas', 'Bakery'],
+      ['halloumi', 'Dairy & eggs'],
+      ['rocket', 'Produce'],
+      ['sumac', 'Spices'],
+      ['mystery thing', 'Other'],
+    ],
+  );
+});
+
+test('shopping names leave out how it is cooked and how much each person gets', () => {
+  const cases: [string, string][] = [
+    ['steamed jasmine rice, to serve', 'jasmine rice'],
+    ['chicken broth per serving', 'chicken broth'],
+    ['broth (chicken), per serving', 'chicken broth'],
+    ['broth per serving (chicken or vegetable)', 'chicken broth'],
+    ['low-sodium chicken broth', 'chicken broth'],
+    ['Chicken broth – 2 cups', 'chicken broth'],
+    ['toasted sesame seeds', 'sesame seeds'],
+    ['boiled eggs, 2 per person', 'eggs'],
+  ];
+  for (const [line, name] of cases) assert.equal(shoppingName(line), name, line);
+});
+
+test('notes about how much, and choices, are left out of shopping names', () => {
+  const r = recipe(
+    'Soup',
+    '3 to 4 cups broth (depending on desired consistency)\nextra broth as needed\n2 cups water or chicken stock\n1 tbsp butter or oil',
+  );
+  assert.deepEqual(
+    buildShoppingList([r], []).map((i) => i.name),
+    ['broth', 'chicken stock', 'butter'],
+  );
 });

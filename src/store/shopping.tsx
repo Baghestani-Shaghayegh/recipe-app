@@ -1,9 +1,21 @@
 import { createContext, useCallback, useContext, useMemo } from 'react';
 
+import type { StoreSection } from '@/lib/foods';
+import type { PlannedShop } from '@/lib/shopping';
+
 import { usePersistedState } from './persisted';
 
-/** Something added to the shopping list by hand, e.g. "paper towels". */
-export type ShoppingExtra = { id: string; name: string };
+/**
+ * Something added to the shopping list by hand ("paper towels"). Lists from an earlier version
+ * may also hold ingredients from the meal plan, with an amount, store section and recipes.
+ */
+export type ShoppingExtra = {
+  id: string;
+  name: string;
+  quantity?: string;
+  section?: StoreSection;
+  recipes?: string[];
+};
 
 type ShoppingContextValue = {
   loaded: boolean;
@@ -15,6 +27,11 @@ type ShoppingContextValue = {
   /** Adds items from text like "paper towels, coffee". */
   addExtras: (text: string) => void;
   removeExtra: (id: string) => void;
+  /** Meals from the plan whose ingredients are on the list. */
+  planned: PlannedShop[];
+  addPlanned: (meals: PlannedShop[]) => void;
+  /** Takes a recipe from the plan off the list. */
+  removePlanned: (recipeId: string) => void;
   /** Forgets the ticks and removes ticked extras (after shopping). */
   clearChecked: () => void;
 };
@@ -30,6 +47,11 @@ export function ShoppingProvider({ children }: { children: React.ReactNode }) {
   );
   const [extras, setExtras, extrasLoaded] = usePersistedState<ShoppingExtra[]>(
     'shoppingExtras.v1',
+    () => [],
+  );
+
+  const [planned, setPlanned, plannedLoaded] = usePersistedState<PlannedShop[]>(
+    'shoppingPlanned.v1',
     () => [],
   );
 
@@ -60,6 +82,15 @@ export function ShoppingProvider({ children }: { children: React.ReactNode }) {
     [setExtras],
   );
 
+  const addPlanned = useCallback(
+    (meals: PlannedShop[]) => setPlanned((prev) => [...prev, ...meals]),
+    [setPlanned],
+  );
+  const removePlanned = useCallback(
+    (recipeId: string) => setPlanned((prev) => prev.filter((p) => p.recipeId !== recipeId)),
+    [setPlanned],
+  );
+
   const removeExtra = useCallback(
     (id: string) => {
       setExtras((prev) => prev.filter((e) => e.id !== id));
@@ -75,24 +106,31 @@ export function ShoppingProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
-      loaded: checkedLoaded && extrasLoaded,
+      loaded: checkedLoaded && extrasLoaded && plannedLoaded,
       checked,
       isChecked,
       toggleChecked,
       extras,
       addExtras,
       removeExtra,
+      planned,
+      addPlanned,
+      removePlanned,
       clearChecked,
     }),
     [
       checkedLoaded,
       extrasLoaded,
+      plannedLoaded,
       checked,
       isChecked,
       toggleChecked,
       extras,
       addExtras,
       removeExtra,
+      planned,
+      addPlanned,
+      removePlanned,
       clearChecked,
     ],
   );

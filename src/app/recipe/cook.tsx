@@ -1,20 +1,33 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  Vibration,
+  View,
+} from 'react-native';
 
 import { Button } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { scaleFactor, scaleIngredientText } from '@/lib/scale';
 import { findTimers, formatClock } from '@/lib/timers';
 import { convertTemperatures, type UnitSystem } from '@/lib/units';
+import { useKitchen } from '@/store/kitchen';
 import { useRecipes } from '@/store/recipes';
 
 type RunningTimer = { id: number; label: string; endsAt: number; done: boolean };
 
 let nextTimerId = 1;
 
-/** One step at a time, big text, screen stays on, timers for times mentioned in the steps. */
+/**
+ * One step at a time, big text, screen stays on, timers for times mentioned in the steps.
+ * Done offers to mark the recipe as cooked.
+ */
 export default function CookScreen() {
   const c = useTheme();
   useKeepAwake();
@@ -25,6 +38,7 @@ export default function CookScreen() {
   }>();
   const system: UnitSystem = units === 'metric' || units === 'us' ? units : 'original';
   const { recipes } = useRecipes();
+  const { markCooked } = useKitchen();
   const recipe = recipes.find((r) => r.id === id);
   const [step, setStep] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
@@ -69,6 +83,28 @@ export default function CookScreen() {
     ]);
   };
   const stopTimer = (timerId: number) => setTimers((prev) => prev.filter((t) => t.id !== timerId));
+
+  const leave = (cooked: boolean) => {
+    if (cooked) markCooked(recipe.id);
+    router.back();
+  };
+
+  // Done asks whether to mark the recipe as cooked. Timers only run on this screen, so it also
+  // says when leaving would stop one.
+  const finish = () => {
+    const title = 'Finished cooking?';
+    const stops = running ? 'Your timers will stop. ' : '';
+    if (Platform.OS === 'web') {
+      if (running && !window.confirm(`Leave cooking mode?\n\n${stops}`)) return;
+      leave(window.confirm(`${title}\n\nMark “${recipe.title}” as cooked today?`));
+      return;
+    }
+    Alert.alert(title, `${stops}Mark it as cooked today?`, [
+      { text: 'Mark as cooked', onPress: () => leave(true) },
+      { text: 'Not now', onPress: () => leave(false) },
+      { text: 'Keep cooking', style: 'cancel' },
+    ]);
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: c.background }]}>
@@ -146,7 +182,7 @@ export default function CookScreen() {
         </View>
         <View style={styles.flex}>
           {step >= last ? (
-            <Button label="Done" onPress={() => router.back()} />
+            <Button label="Done" onPress={finish} />
           ) : (
             <Button label="Next step" onPress={() => setStep((s) => Math.min(last, s + 1))} />
           )}

@@ -2,16 +2,17 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Toast, type ToastMessage } from '@/components/toast';
 import { Button, Chip, SectionTitle } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
-import { STORE_SECTIONS } from '@/lib/foods';
-import type { Recipe } from '@/lib/recipe';
-import { dateKey, upcomingRecipeIds } from '@/lib/plan';
-import { buildShoppingList, shoppingListText } from '@/lib/shopping';
+import { SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
+import { pantryHas } from '@/lib/pantry';
+import { dateKey } from '@/lib/plan';
+import { buildShoppingList, shoppingKey, shoppingListText, shoppingRecipes } from '@/lib/shopping';
 import { useKitchen } from '@/store/kitchen';
 import { usePlan } from '@/store/plan';
 import { useRecipes } from '@/store/recipes';
@@ -21,61 +22,104 @@ export default function ShoppingScreen() {
   const c = useTheme();
   const { recipes } = useRecipes();
   const { makeNext, pantry, addToPantry, toggleMakeNext } = useKitchen();
-  const { plan } = usePlan();
-  const { isChecked, toggleChecked, extras, addExtras, removeExtra, clearChecked } = useShopping();
+  const {
+    isChecked,
+    toggleChecked,
+    extras,
+    addExtras,
+    removeExtra,
+    clearChecked,
+    planned,
+    removePlanned,
+  } = useShopping();
+  const { unmarkShopped } = usePlan();
   const [text, setText] = useState('');
-  const [note, setNote] = useState<string>();
+  const [note, setNote] = useState<ToastMessage>();
 
-  const queue = useMemo(() => {
-    const byId = new Map(recipes.map((r) => [r.id, r]));
-    // Make next first, then recipes planned for today or later; each recipe once.
-    const ids = new Set([
-      ...makeNext.map((m) => m.recipeId),
-      ...(Features.mealPlan ? upcomingRecipeIds(plan, dateKey(new Date())) : []),
-    ]);
-    return [...ids].map((id) => byId.get(id)).filter((r): r is Recipe => !!r);
-  }, [recipes, makeNext, plan]);
-  const items = useMemo(() => buildShoppingList(queue, pantry), [queue, pantry]);
+  // Meals added from the plan and Make next recipes make one list: each ingredient once, with
+  // the amounts added up, and nothing that's in the pantry.
+  const sources = useMemo(
+    () =>
+      shoppingRecipes(
+        makeNext.map((m) => m.recipeId),
+        planned,
+        new Map(recipes.map((r) => [r.id, r])),
+        dateKey(new Date()),
+      ),
+    [recipes, makeNext, planned],
+  );
+  const items = useMemo(() => buildShoppingList(sources, pantry), [sources, pantry]);
+  // Each recipe once, for the "Shopping for" chips.
+  const queue = [...new Map(sources.map((r) => [r.id, r])).values()];
+  const stopShopping = (recipeId: string) => {
+    if (planned.some((p) => p.recipeId === recipeId)) {
+      removePlanned(recipeId);
+      unmarkShopped(recipeId);
+    }
+    if (makeNext.some((m) => m.recipeId === recipeId)) toggleMakeNext(recipeId);
+  };
 
-  const tickedItems = items.filter((i) => isChecked(i.key));
-  const tickedCount = tickedItems.length + extras.filter((e) => isChecked(extraKey(e.id))).length;
+  // Lists from an earlier version may hold plan ingredients as separate rows; they're shown in
+  // their store section unless the pantry has them or the list already does.
+  const itemKeys = new Set(items.map((i) => i.key));
+  const foodExtras = extras.filter(
+    (e) => e.section && !pantryHas(pantry, e.name) && !itemKeys.has(shoppingKey(e.name)),
+  );
+  const ownExtras = extras.filter((e) => !e.section);
+  // Food that's ticked goes into the pantry when you're done shopping.
+  const tickedFood = [
+    ...items.filter((i) => isChecked(i.key)).map((i) => i.name),
+    ...foodExtras.filter((e) => isChecked(extraKey(e.id))).map((e) => e.name),
+  ];
+  const tickedCount =
+    items.filter((i) => isChecked(i.key)).length +
+    extras.filter((e) => isChecked(extraKey(e.id))).length;
 
-  useEffect(() => {
-    if (!note) return;
-    const t = setTimeout(() => setNote(undefined), 2500);
-    return () => clearTimeout(t);
-  }, [note]);
-
+  // Something already on the list isn't added a second time.
   const add = () => {
     if (!text.trim()) return;
-    addExtras(text);
+    const onList = new Set([...itemKeys, ...extras.map((e) => shoppingKey(e.name))]);
+    const names = text
+      .split(/[,\n]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const fresh = names.filter((n) => !onList.has(shoppingKey(n)));
+    const already = names.filter((n) => onList.has(shoppingKey(n)));
+    if (fresh.length) addExtras(fresh.join('\n'));
+    if (already.length) setNote(`Already on your list: ${already.join(', ')}`);
     setText('');
   };
 
   const copyList = async () => {
+    // Just what to buy, without amounts.
     const left = [
-      ...items.filter((i) => !isChecked(i.key)),
-      ...extras
+      ...items.filter((i) => !isChecked(i.key)).map((i) => ({ name: i.name, section: i.section })),
+      ...[...foodExtras, ...ownExtras]
         .filter((e) => !isChecked(extraKey(e.id)))
-        .map((e) => ({ name: e.name, section: 'Other' as const })),
+        .map((e) => ({ name: e.name, section: e.section ?? 'Other' })),
     ];
     if (!left.length) return setNote('Nothing left to buy.');
     try {
       await Clipboard.setStringAsync(shoppingListText(left, STORE_SECTIONS));
-      setNote('Copied! Paste it into a message or your notes.');
+      setNote({
+        title: 'Copied the list',
+        detail: 'Paste it into a message or your notes',
+        done: true,
+      });
     } catch {
       setNote('Couldn’t copy the list.');
     }
   };
 
   const finishShopping = () => {
-    const added = tickedItems.length ? addToPantry(tickedItems.map((i) => i.name).join('\n')) : 0;
+    const added = tickedFood.length ? addToPantry(tickedFood.join('\n')) : 0;
     clearChecked();
-    setNote(
-      added
-        ? `Added ${added} item${added === 1 ? '' : 's'} to your pantry.`
-        : 'Cleared ticked items.',
-    );
+    setNote({
+      title: added
+        ? `Added ${added} item${added === 1 ? '' : 's'} to your pantry`
+        : 'Cleared ticked items',
+      done: true,
+    });
   };
 
   const headerRight = () => (
@@ -84,131 +128,141 @@ export default function ShoppingScreen() {
     </Pressable>
   );
 
-  const nothingPlanned = !queue.length && !extras.length;
+  const nothingPlanned = !queue.length && !foodExtras.length && !ownExtras.length;
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled">
-      <Tabs.Screen options={{ headerRight }} />
+    <View style={[styles.screen, { backgroundColor: c.background }]}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Tabs.Screen options={{ headerRight }} />
 
-      <View style={styles.addRow}>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={add}
-          submitBehavior="submit"
-          returnKeyType="done"
-          placeholder="Add an item, e.g. paper towels"
-          placeholderTextColor={c.textSecondary}
-          style={[styles.input, { color: c.text, backgroundColor: c.card, borderColor: c.border }]}
-        />
-        <Button label="Add" onPress={add} disabled={!text.trim()} />
-      </View>
-
-      {note ? <Text style={[styles.note, { color: c.textSecondary }]}>{note}</Text> : null}
-
-      {queue.length && !Features.makeNextTab ? (
-        <View style={styles.forRecipes}>
-          <Text style={[styles.note, { color: c.textSecondary }]}>
-            Shopping for{pantry.length ? ' (things in your pantry are left out)' : ''}:
-          </Text>
-          <View style={styles.chips}>
-            {queue.map((r) => (
-              <Chip
-                key={r.id}
-                label={`${r.title}  ✕`}
-                onPress={() => toggleMakeNext(r.id)}
-                accessibilityLabel={`Stop shopping for ${r.title}`}
-              />
-            ))}
-          </View>
-        </View>
-      ) : queue.length ? (
-        <Pressable onPress={() => router.navigate('/next')} accessibilityRole="link">
-          <Text style={[styles.note, { color: c.textSecondary }]}>
-            For {queue.length} recipe{queue.length === 1 ? '' : 's'} from Make next and your meal
-            plan: <Text style={{ color: c.accent }}>{queue.map((r) => r.title).join(', ')}</Text>
-            {pantry.length ? '. Things in your pantry are left out.' : '.'}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {nothingPlanned ? (
-        <View style={styles.empty}>
-          <Text style={[styles.emptyTitle, { color: c.text }]}>Your list is empty</Text>
-          <Text style={[styles.emptyText, { color: c.textSecondary }]}>
-            {Features.makeNextTab
-              ? 'Add recipes to Make next or your meal plan and everything you need shows up here, minus what’s already in your pantry.'
-              : 'Tap “Add to shopping list” on a recipe and everything it needs shows up here, minus what’s already in your pantry.'}
-          </Text>
-          <Button
-            label="Find something to cook"
-            variant="secondary"
-            onPress={() => router.navigate('/cook')}
+        <View style={styles.addRow}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={add}
+            submitBehavior="submit"
+            returnKeyType="done"
+            placeholder="Add an item, e.g. paper towels"
+            placeholderTextColor={c.textSecondary}
+            style={[
+              styles.input,
+              { color: c.text, backgroundColor: c.card, borderColor: c.border },
+            ]}
           />
+          <Button label="Add" onPress={add} disabled={!text.trim()} />
         </View>
-      ) : null}
 
-      {queue.length && !items.length ? (
-        <Text style={[styles.emptyText, { color: c.textSecondary }]}>
-          You already have everything for these recipes.
-        </Text>
-      ) : null}
-
-      {STORE_SECTIONS.map((section) => {
-        const sectionItems = items.filter((i) => i.section === section);
-        if (!sectionItems.length) return null;
-        return (
-          <View key={section} style={styles.section}>
-            <SectionTitle>{section}</SectionTitle>
-            {sectionItems.map((item) => (
-              <ItemRow
-                key={item.key}
-                label={item.quantity ? `${item.quantity} ${item.name}` : item.name}
-                detail={`for ${item.recipes.join(', ')}`}
-                checked={isChecked(item.key)}
-                onToggle={() => toggleChecked(item.key)}
-              />
-            ))}
+        {queue.length && !Features.makeNextTab ? (
+          <View style={styles.forRecipes}>
+            <Text style={[styles.note, { color: c.textSecondary }]}>Shopping for:</Text>
+            <View style={styles.chips}>
+              {queue.map((r) => (
+                <Chip
+                  key={r.id}
+                  label={`${r.title}  ✕`}
+                  onPress={() => stopShopping(r.id)}
+                  accessibilityLabel={`Stop shopping for ${r.title}`}
+                />
+              ))}
+            </View>
           </View>
-        );
-      })}
-
-      {extras.length ? (
-        <View style={styles.section}>
-          <SectionTitle>Added by you</SectionTitle>
-          {extras.map((e) => (
-            <ItemRow
-              key={e.id}
-              label={e.name}
-              checked={isChecked(extraKey(e.id))}
-              onToggle={() => toggleChecked(extraKey(e.id))}
-              onRemove={() => removeExtra(e.id)}
-            />
-          ))}
-        </View>
-      ) : null}
-
-      {tickedCount ? (
-        <View style={styles.section}>
-          <Button
-            label={
-              tickedItems.length
-                ? `Done: put ${tickedItems.length} ticked in pantry`
-                : `Clear ${tickedCount} ticked`
-            }
-            onPress={finishShopping}
-          />
-          {tickedItems.length && tickedCount > tickedItems.length ? (
+        ) : queue.length ? (
+          <Pressable onPress={() => router.navigate('/next')} accessibilityRole="link">
             <Text style={[styles.note, { color: c.textSecondary }]}>
-              Ticked items you added yourself are just removed.
+              For {queue.length} recipe{queue.length === 1 ? '' : 's'} from Make next:{' '}
+              <Text style={{ color: c.accent }}>{queue.map((r) => r.title).join(', ')}</Text>
+              {pantry.length ? '. Things in your pantry are left out.' : '.'}
             </Text>
-          ) : null}
-        </View>
-      ) : null}
-    </ScrollView>
+          </Pressable>
+        ) : null}
+
+        {nothingPlanned ? (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: c.text }]}>Your list is empty</Text>
+            <Text style={[styles.emptyText, { color: c.textSecondary }]}>
+              {Features.mealPlan
+                ? 'Plan your meals and tap Review on the Plan tab, or tap “+ Shopping list” on a recipe. Everything it needs shows up here, minus what’s already in your pantry.'
+                : 'Tap “+ Shopping list” on a recipe and everything it needs shows up here, minus what’s already in your pantry.'}
+            </Text>
+            <Button
+              label="Find something to cook"
+              variant="secondary"
+              onPress={() => router.navigate(Features.cookTab ? '/cook' : '/')}
+            />
+          </View>
+        ) : null}
+
+        {queue.length && !items.length ? (
+          <Text style={[styles.emptyText, { color: c.textSecondary }]}>
+            You already have everything for these recipes.
+          </Text>
+        ) : null}
+
+        {STORE_SECTIONS.map((section) => {
+          const sectionItems = items.filter((i) => i.section === section);
+          const sectionExtras = foodExtras.filter((e) => e.section === section);
+          if (!sectionItems.length && !sectionExtras.length) return null;
+          return (
+            <View key={section} style={styles.section}>
+              <SectionTitle>{SECTION_LABELS[section]}</SectionTitle>
+              {sectionItems.map((item) => (
+                <ItemRow
+                  key={item.key}
+                  label={item.name}
+                  detail={`for ${item.recipes.join(', ')}`}
+                  checked={isChecked(item.key)}
+                  onToggle={() => toggleChecked(item.key)}
+                />
+              ))}
+              {sectionExtras.map((e) => (
+                <ItemRow
+                  key={e.id}
+                  label={e.name}
+                  detail={e.recipes?.length ? `for ${e.recipes.join(', ')}` : undefined}
+                  checked={isChecked(extraKey(e.id))}
+                  onToggle={() => toggleChecked(extraKey(e.id))}
+                  onRemove={() => removeExtra(e.id)}
+                />
+              ))}
+            </View>
+          );
+        })}
+
+        {ownExtras.length ? (
+          <View style={styles.section}>
+            <SectionTitle>Added by you</SectionTitle>
+            {ownExtras.map((e) => (
+              <ItemRow
+                key={e.id}
+                label={e.name}
+                checked={isChecked(extraKey(e.id))}
+                onToggle={() => toggleChecked(extraKey(e.id))}
+                onRemove={() => removeExtra(e.id)}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {tickedCount ? (
+          <View style={styles.section}>
+            <Button
+              label={
+                tickedFood.length
+                  ? `Done: put ${tickedFood.length} ticked in pantry`
+                  : `Clear ${tickedCount} ticked`
+              }
+              onPress={finishShopping}
+            />
+            {tickedFood.length && tickedCount > tickedFood.length ? (
+              <Text style={[styles.note, { color: c.textSecondary }]}>
+                Ticked items you added yourself are just removed.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+      <Toast message={note} onHide={() => setNote(undefined)} />
+    </View>
   );
 }
 
@@ -269,6 +323,7 @@ function ItemRow({
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   forRecipes: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   headerButton: { fontSize: 17, fontWeight: '600', paddingHorizontal: Spacing.four },

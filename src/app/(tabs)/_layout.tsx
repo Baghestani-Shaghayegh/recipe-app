@@ -12,7 +12,8 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 // tabBarIcon takes a render function, not a component, so this returns a plain function.
 function icon(name: IconName) {
   return function renderIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <Ionicons name={name} color={color} size={size} />;
+    // The tab bar always passes a colour string.
+    return <Ionicons name={name} color={color as string} size={size} />;
   };
 }
 
@@ -38,33 +39,12 @@ export default function TabLayout() {
         },
       }}>
       <Tabs.Screen
-        name="index"
-        options={{ title: 'My Recipes', tabBarLabel: 'Recipes', tabBarIcon: icon('book-outline') }}
-      />
-      <Tabs.Screen
         name="discover"
         options={{
           title: 'Discover',
           headerShown: false,
           href: Features.discover ? undefined : null,
           tabBarIcon: icon('play-circle-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="cook"
-        options={{
-          title: 'What can I make?',
-          tabBarLabel: 'Cook',
-          tabBarIcon: icon('flame-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="next"
-        options={{
-          title: 'Make next',
-          tabBarLabel: 'Next',
-          href: Features.makeNextTab ? undefined : null,
-          tabBarIcon: icon('list-outline'),
         }}
       />
       <Tabs.Screen
@@ -77,13 +57,25 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="pantry"
+        name="index"
+        options={{ title: 'My Recipes', tabBarLabel: 'Recipes', tabBarIcon: icon('book-outline') }}
+      />
+      <Tabs.Screen
+        name="cook"
         options={{
-          title: 'My Pantry',
-          tabBarLabel: 'Pantry',
-          tabBarIcon: icon('basket-outline'),
-          // In version 1 the pantry is part of the Cook tab.
-          href: null,
+          title: 'What can I make?',
+          tabBarLabel: 'Cook',
+          tabBarIcon: icon('flame-outline'),
+          href: Features.cookTab ? undefined : null,
+        }}
+      />
+      <Tabs.Screen
+        name="next"
+        options={{
+          title: 'Make next',
+          tabBarLabel: 'Next',
+          href: Features.makeNextTab ? undefined : null,
+          tabBarIcon: icon('list-outline'),
         }}
       />
       <Tabs.Screen

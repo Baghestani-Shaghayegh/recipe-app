@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { goalProgress, parseGoal, planNutrition } from '../src/lib/plan-nutrition.ts';
+import {
+  dailyGoals,
+  goalProgress,
+  parseGoal,
+  planNutrition,
+  TYPICAL_GOALS,
+} from '../src/lib/plan-nutrition.ts';
 import type { Recipe } from '../src/lib/recipe.ts';
 
 const recipe = (id: string, over: Partial<Recipe> = {}): Recipe => ({
@@ -24,9 +30,9 @@ test('adds up one serving of each planned recipe', () => {
     ['nodata', recipe('nodata')],
   ]);
   const plan = {
-    '2026-10-05': ['a', 'b'],
-    '2026-10-06': ['a', 'nodata', 'deleted'],
-    '2026-10-12': ['b'],
+    '2026-10-05': { breakfast: 'a', dinner: 'b' },
+    '2026-10-06': { breakfast: 'a', lunch: 'nodata', dinner: 'deleted' },
+    '2026-10-12': { lunch: 'b' },
   };
   const week = planNutrition(plan, ['2026-10-05', '2026-10-06'], recipes);
   assert.deepEqual(week.total, { kcal: 1300, protein: 70, carbs: 30, fat: 15 });
@@ -43,4 +49,9 @@ test('parseGoal and goalProgress', () => {
   assert.equal(parseGoal('abc'), undefined);
   assert.equal(goalProgress(900, 1800), 0.5);
   assert.equal(goalProgress(900, undefined), undefined);
+});
+
+test('goals not set use typical daily amounts', () => {
+  assert.deepEqual(dailyGoals({}), TYPICAL_GOALS);
+  assert.deepEqual(dailyGoals({ kcal: 1600, fat: 50 }), { kcal: 1600, protein: 50, fat: 50 });
 });

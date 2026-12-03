@@ -1,3 +1,5 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -82,20 +84,62 @@ export function Field({
   ...props
 }: TextInputProps & { label: string; hint?: string }) {
   const c = useTheme();
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [focused, setFocused] = useState(false);
+  // Leaving the box hides the ✕ right away. In a browser a click takes the focus before it
+  // lands, so there the ✕ stays a moment longer, or a click on it would miss.
+  const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  // While typing in a one-line box with something in it: a ✕ that empties it.
+  const clearable =
+    focused &&
+    !props.multiline &&
+    props.editable !== false &&
+    !!props.value &&
+    !!props.onChangeText;
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: c.text }]}>{label}</Text>
       {hint ? <Text style={[styles.hint, { color: c.textSecondary }]}>{hint}</Text> : null}
-      <TextInput
-        placeholderTextColor={c.textSecondary}
-        style={[
-          styles.input,
-          { color: c.text, backgroundColor: c.card, borderColor: c.border },
-          props.multiline && styles.multiline,
-          style,
-        ]}
-        {...props}
-      />
+      <View>
+        <TextInput
+          ref={input}
+          placeholderTextColor={c.textSecondary}
+          style={[
+            styles.input,
+            { color: c.text, backgroundColor: c.card, borderColor: c.border },
+            props.multiline && styles.multiline,
+            clearable && styles.inputWithClear,
+            style,
+          ]}
+          {...props}
+          onFocus={(e) => {
+            clearTimeout(blurTimer.current);
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            if (Platform.OS === 'web') blurTimer.current = setTimeout(() => setFocused(false), 250);
+            else setFocused(false);
+            props.onBlur?.(e);
+          }}
+        />
+        {clearable ? (
+          <Pressable
+            // On touch down, before anything can take the focus (and the keyboard) away; the
+            // cursor goes back into the box, so you can type the new value straight away.
+            onPressIn={() => {
+              props.onChangeText!('');
+              input.current?.focus();
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Clear ${label}`}
+            style={styles.clear}>
+            <Ionicons name="close-circle" size={20} color={c.textSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -181,6 +225,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
+  inputWithClear: { paddingRight: 40 },
+  clear: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionTitle: {
     fontFamily: SerifFont,
     fontSize: 22,

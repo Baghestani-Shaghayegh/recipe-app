@@ -9,9 +9,12 @@ export const SYNC_KEYS = [
   'makeNext.v1',
   'cooked.v1',
   'plan.v1',
+  'batches.v1',
+  'planShopped.v1',
   'goals.v1',
   'shoppingChecked.v1',
   'shoppingExtras.v1',
+  'shoppingPlanned.v1',
 ] as const;
 
 /** When each key was last changed here (or last matched the server), and whether the server lacks that change. */

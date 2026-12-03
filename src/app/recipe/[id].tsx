@@ -3,16 +3,28 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Share, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
+import { AddToPlanSheet } from '@/components/add-to-plan-sheet';
+import { Toast, type ToastMessage } from '@/components/toast';
 import { NutritionPanel } from '@/components/nutrition-panel';
 import { Chip, confirm } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
 import { isStaple, pantryHas } from '@/lib/pantry';
+import { dayName, MEAL_LABELS } from '@/lib/plan';
 import { recipeToText, sharedPayload } from '@/lib/share';
 import { findSubstitutions } from '@/lib/substitutions';
 import { deleteRecipePhoto } from '@/lib/photos';
@@ -28,16 +40,21 @@ import { useShopping } from '@/store/shopping';
 
 export default function RecipeDetailScreen() {
   const c = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `servings` comes from a meal prep batch on the Plan, so the amounts match what's cooked.
+  const { id, servings: servingsParam } = useLocalSearchParams<{ id: string; servings?: string }>();
   const { recipes, loaded, deleteRecipe, patchRecipe } = useRecipes();
   const { pantry, isInMakeNext, toggleMakeNext, markCooked, cooked } = useKitchen();
   const { extras, addExtras, removeExtra } = useShopping();
   const recipe = recipes.find((r) => r.id === id);
   // Serving size picked on this screen only; the saved recipe is never changed.
-  const [chosenServings, setChosenServings] = useState<number>();
+  const [chosenServings, setChosenServings] = useState<number | undefined>(() => {
+    const n = Number(servingsParam);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  });
   const [units, setUnits] = useState<UnitSystem>('original');
-  const [shareNote, setShareNote] = useState<string>();
+  const [shareNote, setShareNote] = useState<ToastMessage>();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const account = useAccount();
   const insets = useSafeAreaInsets();
 
@@ -90,7 +107,7 @@ export default function RecipeDetailScreen() {
     } catch {
       // No share sheet (e.g. some browsers): copy the text instead.
       await Clipboard.setStringAsync(message).catch(() => undefined);
-      setShareNote('Copied the recipe. Paste it into a message.');
+      setShareNote({ title: 'Copied the recipe', detail: 'Paste it into a message', done: true });
     }
   };
 
@@ -104,7 +121,7 @@ export default function RecipeDetailScreen() {
       await Share.share({ message, title: recipe.title });
     } catch {
       await Clipboard.setStringAsync(message).catch(() => undefined);
-      setShareNote('Copied the link. Paste it into a message.');
+      setShareNote({ title: 'Copied the link', detail: 'Paste it into a message', done: true });
     }
   };
 
@@ -140,13 +157,24 @@ export default function RecipeDetailScreen() {
     action();
   };
   const menuActions: SheetAction[] = [
+    ...(Features.mealPlan
+      ? [
+          {
+            label: 'Add to meal plan',
+            // iOS can't open the next sheet until the menu has closed.
+            onPress: fromMenu(() =>
+              setTimeout(() => setPlanning(true), Platform.OS === 'ios' ? 350 : 0),
+            ),
+          },
+        ]
+      : []),
     { label: 'Share recipe', onPress: fromMenu(() => void onShare()) },
     {
       label: 'I cooked this',
       onPress: () => {
         setMenuOpen(false);
         markCooked(recipe.id);
-        setShareNote('Nice! Marked as cooked today.');
+        setShareNote({ title: 'Marked as cooked today', done: true });
       },
     },
     ...(Features.accounts && account.session
@@ -178,6 +206,25 @@ export default function RecipeDetailScreen() {
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <Stack.Screen options={{ title: recipe.title, headerRight: headerButtons }} />
         <ActionSheet visible={menuOpen} actions={menuActions} onClose={() => setMenuOpen(false)} />
+        {Features.mealPlan ? (
+          <AddToPlanSheet
+            recipe={recipe}
+            visible={planning}
+            onClose={() => setPlanning(false)}
+            onPlanned={(day, meal) =>
+              setShareNote({
+                title: 'Added to your plan',
+                detail: `${MEAL_LABELS[meal]} · ${dayName(day)}`,
+                done: true,
+                action: {
+                  label: 'View',
+                  onPress: () =>
+                    router.navigate({ pathname: '/plan', params: { day, at: String(Date.now()) } }),
+                },
+              })
+            }
+          />
+        ) : null}
 
         {recipe.photoUri ? (
           <Image source={{ uri: recipe.photoUri }} style={styles.photo} contentFit="cover" />
@@ -248,9 +295,6 @@ export default function RecipeDetailScreen() {
         </View>
 
         <View style={styles.block}>
-          {shareNote ? (
-            <Text style={[styles.meta, { color: c.textSecondary }]}>{shareNote}</Text>
-          ) : null}
           {timesCooked.length ? (
             <Text style={[styles.meta, { color: c.textSecondary }]}>
               Cooked {timesCooked.length === 1 ? 'once' : `${timesCooked.length} times`} · last on{' '}
@@ -468,6 +512,7 @@ export default function RecipeDetailScreen() {
           ) : null}
         </View>
       ) : null}
+      <Toast message={shareNote} onHide={() => setShareNote(undefined)} />
     </View>
   );
 }

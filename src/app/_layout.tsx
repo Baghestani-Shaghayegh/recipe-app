@@ -36,6 +36,9 @@ export default function RootLayout() {
                 <FeedProvider>
                   <Stack
                     screenOptions={{
+                      // A solid header: on iOS 26 the default see-through one lets screens slide
+                      // under it, cutting off their top.
+                      headerStyle: { backgroundColor: c.background },
                       headerShadowVisible: false,
                       headerTintColor: c.accent,
                       headerTitleStyle: {
@@ -50,6 +53,8 @@ export default function RootLayout() {
                       options={{ headerShown: false, title: 'Recipes' }}
                     />
                     <Stack.Screen name="recipe/[id]" options={{ title: '' }} />
+                    <Stack.Screen name="plan/pick" options={{ title: 'Choose a meal' }} />
+                    <Stack.Screen name="pantry" options={{ title: 'My pantry' }} />
                     <Stack.Screen
                       name="recipe/edit"
                       options={{ title: 'New recipe', presentation: 'modal' }}

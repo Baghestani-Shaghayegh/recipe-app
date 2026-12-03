@@ -1,9 +1,26 @@
 import { servingNutrition, ZERO, type Nutrients } from './nutrition';
-import type { MealPlan } from './plan';
+import { plannedMeals, type MealPlan } from './plan';
 import type { Recipe } from './recipe';
 
-/** Daily targets. Either can be left out. */
-export type Goals = { kcal?: number; protein?: number };
+/** Daily targets. Any can be left out. */
+export type Goals = { kcal?: number; protein?: number; fat?: number };
+
+/**
+ * Used for any goal that isn't set: the US FDA Daily Values on nutrition labels (adults and
+ * children 4+, based on 2,000 calories a day): fat 78 g, protein 50 g. They're reference
+ * amounts, not personal advice; needs depend on age, size and activity (protein's RDA is
+ * 0.8 g per kg of body weight), which is why each can be changed.
+ */
+export const TYPICAL_GOALS: Required<Goals> = { kcal: 2000, protein: 50, fat: 78 };
+
+/** The goals with typical amounts filled in where none is set. */
+export function dailyGoals(goals: Goals): Required<Goals> {
+  return {
+    kcal: goals.kcal || TYPICAL_GOALS.kcal,
+    protein: goals.protein || TYPICAL_GOALS.protein,
+    fat: goals.fat || TYPICAL_GOALS.fat,
+  };
+}
 
 export type DayNutrition = {
   /** Adds up one serving of each planned recipe. */
@@ -20,20 +37,18 @@ export function planNutrition(
 ): DayNutrition {
   const total = { ...ZERO };
   let unknown = 0;
-  for (const day of days) {
-    for (const id of plan[day] ?? []) {
-      const recipe = recipes.get(id);
-      if (!recipe) continue;
-      const n = servingNutrition(recipe);
-      if (!n) {
-        unknown++;
-        continue;
-      }
-      total.kcal += n.values.kcal;
-      total.protein += n.values.protein;
-      total.carbs += n.values.carbs;
-      total.fat += n.values.fat;
+  for (const { recipeId } of plannedMeals(plan, days)) {
+    const recipe = recipes.get(recipeId);
+    if (!recipe) continue;
+    const n = servingNutrition(recipe);
+    if (!n) {
+      unknown++;
+      continue;
     }
+    total.kcal += n.values.kcal;
+    total.protein += n.values.protein;
+    total.carbs += n.values.carbs;
+    total.fat += n.values.fat;
   }
   return { total, unknown };
 }

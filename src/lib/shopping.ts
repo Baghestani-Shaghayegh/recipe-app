@@ -1,4 +1,4 @@
-import type { StoreSection } from './foods';
+import { guessSection, SECTION_LABELS, type StoreSection } from './foods';
 import type { Ingredient } from './ingredients';
 import { findFood } from './nutrition';
 import { DESCRIPTORS, isStaple, normalizeWords, pantryHas } from './pantry';
@@ -53,14 +53,126 @@ export function withUnit(amount: number, unit: string | undefined): string {
 
 /** "chopped parsley, washed (1 bunch) to garnish" -> "parsley". */
 export function shoppingName(name: string): string {
-  const words = name
+  // "broth (chicken)" or "stock (chicken or vegetable)": the kind goes in front.
+  const base = name.match(/\b(broth|stock|bouillon)\b/i);
+  const kind =
+    base &&
+    name.match(/\(\s*(chicken|beef|vegetable|veggie|fish|bone|mushroom|turkey|lamb)\b[^)]*\)/i);
+  const named =
+    base && kind && !name.toLowerCase().includes(`${kind[1]} ${base[1]}`.toLowerCase())
+      ? name.replace(kind[0], ' ').replace(base[0], `${kind[1]} ${base[1]}`)
+      : name;
+  const words = named
     .split(',')[0]
     .replace(/\([^)]*\)/g, ' ')
     .replace(/\b(to taste|to garnish|for garnish|for serving|to serve|optional)\b.*$/i, '')
+    // "chicken broth per serving", "broth depending on thickness": how much, not what.
+    .replace(
+      /\s*\b(?:per (?:serving|servings|person|portion)|each|depending|as needed|if needed|as required|or more|for thinning)\b.*$/i,
+      '',
+    )
+    // Amounts written after the name: "spring onions x 3", "eggs: 2", "chicken broth – 2 cups".
+    .replace(/\s*(?:[x×:–-]\s*)?\d[\d\s.,/½¼¾⅓⅔-]*(?:[a-z]+)?$/i, '')
     .trim()
     .split(/\s+/);
-  while (words.length > 1 && DESCRIPTORS.has(words[0].toLowerCase())) words.shift();
+  // Amounts, measures and how it's cooked in front: "2-3", "three", "3 stalks", "steamed".
+  while (
+    words.length > 1 &&
+    (DESCRIPTORS.has(words[0].toLowerCase()) || LEADING.test(words[0]) || PREPARED.test(words[0]))
+  ) {
+    words.shift();
+  }
   return words.join(' ').toLowerCase();
+}
+
+// How a food is cooked or a label on the pack, which isn't what you look for in the shop.
+const PREPARED =
+  /^(?:steamed|cooked|boiled|roasted|toasted|grilled|fried|baked|mashed|poached|saut[eé]ed|blanched|leftover|low-sodium|reduced-sodium|low-fat|homemade|store-bought|warm|cold|hot)$/i;
+
+// Words in front of an ingredient that are an amount or a measure, not the food.
+const LEADING = new RegExp(
+  '^(?:[\\d½¼¾⅓⅔⅛.,/–-]+|x|×|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|' +
+    'dozen|half|couple|several|' +
+    'stalks?|sprigs?|bunch(?:es)?|heads?|cloves?|pieces?|slices?|cans?|tins?|jars?|packs?|' +
+    'packets?|bags?|pinch(?:es)?|dash(?:es)?|cups?|tbsps?|tsps?|tablespoons?|teaspoons?|g|kg|' +
+    'grams?|ml|l|litres?|liters?|oz|lbs?|pounds?|handfuls?|' +
+    'more|extra|additional|up|to|splash|drizzle|squeeze|knob|sprinkle|of)$',
+  'i',
+);
+
+// Ingredients that say "and" but are one thing.
+const ONE_THING = /\b(?:sweet and sour|mac(?:aroni)? and cheese|half and half|salt and vinegar)\b/i;
+
+/**
+ * The things to buy in one ingredient line: "parsley and chives" is two, "sweet and sour sauce"
+ * is one.
+ */
+export function shoppingParts(name: string): string[] {
+  // "water or broth", "butter or oil": one of them is needed; the first you'd have to buy.
+  const choices = shoppingName(name).split(/\s+or\s+/);
+  const whole =
+    choices.length > 1
+      ? shoppingName(choices.find((c) => !isStaple(c)) ?? choices[0])
+      : shoppingName(name);
+  if (ONE_THING.test(whole)) return [whole];
+  const parts = whole
+    .split(/\s+(?:and|&)\s+|\s*&\s*/)
+    .map((p) => shoppingName(p))
+    .filter(Boolean);
+  return parts.length > 1 ? parts : [whole];
+}
+
+/** An ingredient line per thing to buy ("parsley and chives" becomes parsley, chives). */
+export function perThing(ingredients: Ingredient[]): Ingredient[] {
+  return ingredients.flatMap((ing) => {
+    const parts = shoppingParts(ing.name);
+    if (parts.length > 1) {
+      return parts.map((name) => ({ ...ing, name, amount: undefined, unit: undefined }));
+    }
+    // One of a choice ("water or broth" → broth).
+    return parts[0] === shoppingName(ing.name) ? [ing] : [{ ...ing, name: parts[0] }];
+  });
+}
+
+/** One key per ingredient on the list: "2 Ripe Tomatoes, chopped" and "tomato" share "tomato". */
+export function shoppingKey(name: string): string {
+  const short = shoppingName(name);
+  return normalizeWords(short).join(' ') || short;
+}
+
+/** A meal from the plan whose ingredients are on the shopping list, minus the ones unticked. */
+export type PlannedShop = { day: string; recipeId: string; skip: string[] };
+
+/**
+ * The recipes the shopping list is made from: every meal added from the plan that's today or
+ * later (a recipe planned twice counts twice, without the ingredients unticked in the review),
+ * then the Make next recipes that aren't already there from the plan.
+ */
+export function shoppingRecipes(
+  makeNext: string[],
+  planned: PlannedShop[],
+  recipes: Map<string, Recipe>,
+  today: string,
+): Recipe[] {
+  const fromPlan = planned
+    .filter((p) => p.day >= today && recipes.has(p.recipeId))
+    .map((p) => {
+      const r = recipes.get(p.recipeId)!;
+      return p.skip.length
+        ? {
+            ...r,
+            ingredients: perThing(r.ingredients).filter(
+              (i) => !p.skip.includes(shoppingKey(i.name)),
+            ),
+          }
+        : r;
+    });
+  const planIds = new Set(fromPlan.map((r) => r.id));
+  const fromNext = [...new Set(makeNext)]
+    .filter((id) => !planIds.has(id))
+    .map((id) => recipes.get(id))
+    .filter((r): r is Recipe => !!r);
+  return [...fromPlan, ...fromNext];
 }
 
 type Unit = 'mass' | 'volume' | 'count' | string;
@@ -107,7 +219,7 @@ export function buildShoppingList(recipes: Recipe[], pantry: string[]): Shopping
   const add = (ing: Ingredient, recipeTitle: string) => {
     if (isStaple(ing.name) || pantryHas(pantry, ing.name)) return;
     const name = shoppingName(ing.name);
-    const key = normalizeWords(name).join(' ') || name;
+    const key = shoppingKey(ing.name);
     let g = groups.get(key);
     if (!g) {
       g = {
@@ -115,7 +227,7 @@ export function buildShoppingList(recipes: Recipe[], pantry: string[]): Shopping
         names: [],
         parts: new Map(),
         recipes: [],
-        section: findFood(name)?.section ?? 'Other',
+        section: findFood(name)?.section ?? guessSection(name),
         count: 0,
       };
       groups.set(key, g);
@@ -134,7 +246,7 @@ export function buildShoppingList(recipes: Recipe[], pantry: string[]): Shopping
     g.parts.set(cls, part);
   };
 
-  for (const r of recipes) for (const ing of r.ingredients) add(ing, r.title);
+  for (const r of recipes) for (const ing of perThing(r.ingredients)) add(ing, r.title);
 
   return [...groups.values()].map((g) => {
     // "1 onion" + "2 onions": prefer the plural spelling when buying more than one.
@@ -151,6 +263,25 @@ export function buildShoppingList(recipes: Recipe[], pantry: string[]): Shopping
   });
 }
 
+/**
+ * What some planned meals need: the shopping list (a recipe planned twice counts twice), and the
+ * names of things they use that are already in the pantry.
+ */
+export function mealsShopping(
+  recipes: Recipe[],
+  pantry: string[],
+): { items: ShoppingItem[]; have: string[] } {
+  const have = new Map<string, string>();
+  for (const r of recipes) {
+    for (const ing of perThing(r.ingredients)) {
+      if (isStaple(ing.name) || !pantryHas(pantry, ing.name)) continue;
+      const key = shoppingKey(ing.name);
+      if (!have.has(key)) have.set(key, shoppingName(ing.name));
+    }
+  }
+  return { items: buildShoppingList(recipes, pantry), have: [...have.values()] };
+}
+
 /** Plain text for sharing or copying, grouped by section. */
 export function shoppingListText(
   items: { name: string; quantity?: string; section: StoreSection }[],
@@ -161,7 +292,7 @@ export function shoppingListText(
       const lines = items
         .filter((i) => i.section === section)
         .map((i) => `- ${i.quantity ? `${i.quantity} ` : ''}${i.name}`);
-      return lines.length ? `${section}\n${lines.join('\n')}` : '';
+      return lines.length ? `${SECTION_LABELS[section]}\n${lines.join('\n')}` : '';
     })
     .filter(Boolean)
     .join('\n\n');

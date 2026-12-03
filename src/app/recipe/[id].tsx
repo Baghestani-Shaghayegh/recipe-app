@@ -322,11 +322,7 @@ export default function RecipeDetailScreen() {
                     : '';
                 return (
                   <View key={i} style={styles.tile}>
-                    <View
-                      style={[
-                        styles.tilePicture,
-                        { backgroundColor: c.card, borderColor: c.border },
-                      ]}>
+                    <View style={[styles.tilePicture, { backgroundColor: c.chip }]}>
                       <Text style={styles.tileEmoji}>{ingredientEmoji(ing.name || text)}</Text>
                       <Pressable
                         onPress={() => (extra ? removeExtra(extra.id) : addExtras(text))}
@@ -340,10 +336,10 @@ export default function RecipeDetailScreen() {
                               ? `${text}: on the shopping list`
                               : `Add ${text} to the shopping list`
                         }
-                        style={styles.tileButton}>
+                        style={[styles.tileButton, { backgroundColor: c.card }]}>
                         <Ionicons
                           name={have ? 'checkmark' : listed ? 'cart-outline' : 'add'}
-                          size={20}
+                          size={17}
                           color={have || listed ? c.accent : c.text}
                         />
                       </Pressable>
@@ -544,19 +540,21 @@ const styles = StyleSheet.create({
     width: 92,
     height: 92,
     borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tileEmoji: { fontSize: 44 },
+  // A small white rounded square in the corner, like the design reference.
   tileButton: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 26,
-    height: 26,
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
   },
   tileName: { fontSize: 14, fontWeight: '600', lineHeight: 18 },
   tileAmount: { fontSize: 13 },

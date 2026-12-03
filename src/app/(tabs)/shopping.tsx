@@ -192,6 +192,16 @@ export default function ShoppingScreen() {
           <Button label="Add" onPress={add} disabled={!text.trim()} />
         </View>
 
+        {items.length || listExtras.length ? (
+          <Pressable
+            onPress={clearList}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={styles.clearList}>
+            <Text style={[styles.clearListText, { color: c.textSecondary }]}>Clear list</Text>
+          </Pressable>
+        ) : null}
+
         {nothingPlanned ? (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: c.text }]}>Your list is empty</Text>
@@ -245,12 +255,7 @@ export default function ShoppingScreen() {
 
         {items.length || listExtras.length ? (
           <View style={styles.listActions}>
-            <View style={styles.flex}>
-              <Button label="Clear list" variant="secondary" onPress={clearList} />
-            </View>
-            <View style={styles.flex}>
-              <Button label="Add all to pantry" onPress={allToPantry} />
-            </View>
+            <Button label="Add all to pantry" onPress={allToPantry} />
           </View>
         ) : null}
       </ScrollView>
@@ -316,8 +321,10 @@ function ItemRow({
 }
 
 const styles = StyleSheet.create({
-  listActions: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.two },
-  flex: { flex: 1 },
+  listActions: { marginTop: Spacing.two },
+  // A small text link above the list, so it's not tapped by accident.
+  clearList: { alignSelf: 'flex-end', marginTop: -Spacing.two },
+  clearListText: { fontSize: 14, fontWeight: '600' },
   screen: { flex: 1 },
   forRecipes: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

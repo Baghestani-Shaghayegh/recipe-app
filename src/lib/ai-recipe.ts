@@ -5,7 +5,7 @@
  * (recipeDraftFromText) is used instead, so importing never gets stuck.
  */
 import { parseIngredientList } from './ingredients';
-import { CATEGORIES, type Category, type Recipe } from './recipe';
+import { CATEGORIES, DIFFICULTIES, type Category, type Difficulty, type Recipe } from './recipe';
 import { recipeDraftFromText } from './recipe-text';
 import type { SupabaseConfig } from './supabase';
 
@@ -17,6 +17,8 @@ export type AiRecipe = {
   isRecipe: boolean;
   language: string;
   title: string;
+  description?: string;
+  difficulty?: string;
   servings: number;
   prepMinutes: number;
   cookMinutes: number;
@@ -47,6 +49,10 @@ export function draftFromAi(ai: AiRecipe, extra: DraftExtra = {}): RecipeDraft |
     .join('\n\n');
   return {
     title: ai.title?.trim() || (extra.author ? `Recipe from @${extra.author}` : 'Imported recipe'),
+    description: ai.description?.trim() || undefined,
+    difficulty: (DIFFICULTIES as readonly string[]).includes(ai.difficulty ?? '')
+      ? (ai.difficulty as Difficulty)
+      : undefined,
     photoUri: extra.photoUri,
     category: (CATEGORIES as readonly string[]).includes(ai.category)
       ? (ai.category as Category)

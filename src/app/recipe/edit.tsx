@@ -16,7 +16,14 @@ import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { parseIngredientList } from '@/lib/ingredients';
 import { estimateNutrition, type Nutrients } from '@/lib/nutrition';
 import { deleteRecipePhoto, pickRecipePhoto } from '@/lib/photos';
-import { CATEGORIES, parseTags, type Category, type Recipe } from '@/lib/recipe';
+import {
+  CATEGORIES,
+  DIFFICULTIES,
+  parseTags,
+  type Category,
+  type Difficulty,
+  type Recipe,
+} from '@/lib/recipe';
 import { getRecipeDraft } from '@/store/draft';
 import { useRecipes, type RecipeInput } from '@/store/recipes';
 
@@ -63,6 +70,8 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
   const start = existing ?? imported;
 
   const [title, setTitle] = useState(start?.title ?? '');
+  const [description, setDescription] = useState(start?.description ?? '');
+  const [difficulty, setDifficulty] = useState<Difficulty | undefined>(start?.difficulty);
   const [photoUri, setPhotoUri] = useState(start?.photoUri);
   const [category, setCategory] = useState<Category | undefined>(start?.category);
   const [tags, setTags] = useState(start?.tags.join(', ') ?? '');
@@ -143,8 +152,10 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
 
     const input: RecipeInput = {
       title: title.trim(),
+      description: description.trim() || undefined,
       photoUri,
       category,
+      difficulty,
       tags: parseTags(tags),
       ...nums,
       ingredients: parseIngredientList(ingredients),
@@ -203,6 +214,14 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
           autoFocus={!start}
         />
 
+        <Field
+          label="Description"
+          value={description}
+          onChangeText={setDescription}
+          placeholder="A sentence or two about the dish"
+          multiline
+        />
+
         <View style={styles.group}>
           <Text style={[styles.label, { color: c.text }]}>Photo</Text>
           {photoUri ? (
@@ -227,6 +246,20 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
                 label={cat}
                 selected={category === cat}
                 onPress={() => setCategory(category === cat ? undefined : cat)}
+              />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.group}>
+          <Text style={[styles.label, { color: c.text }]}>Skill level</Text>
+          <View style={styles.chips}>
+            {DIFFICULTIES.map((d) => (
+              <Chip
+                key={d}
+                label={d}
+                selected={difficulty === d}
+                onPress={() => setDifficulty(difficulty === d ? undefined : d)}
               />
             ))}
           </View>

@@ -25,6 +25,8 @@ const RECIPE_SCHEMA = {
     'isRecipe',
     'language',
     'title',
+    'description',
+    'difficulty',
     'servings',
     'prepMinutes',
     'cookMinutes',
@@ -37,6 +39,8 @@ const RECIPE_SCHEMA = {
     isRecipe: { type: 'boolean' },
     language: { type: 'string' },
     title: { type: 'string' },
+    description: { type: 'string' },
+    difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard'] },
     servings: { type: 'integer' },
     prepMinutes: { type: 'integer' },
     cookMinutes: { type: 'integer' },
@@ -57,6 +61,8 @@ Fill in the fields like this:
 - title: a short English name for the dish. Keep well-known dish names recognisable, e.g. "Ghormeh Sabzi (Persian herb stew)".
 - ingredients: one ingredient per item, in English, written as "amount unit name, preparation", e.g. "2 tbsp butter", "1 onion, finely chopped", "200 g basmati rice". Turn Persian or Arabic digits into 0-9. Keep the amounts and units the text gives; use common English units (g, kg, ml, l, cup, tbsp, tsp). Translate Persian kitchen measures: "قاشق غذاخوری" = tbsp, "قاشق چای‌خوری" = tsp, "پیمانه" = cup, "لیوان" = cup. If there is no amount, write just the ingredient ("salt", "oil for frying"). Only list ingredients the text actually mentions.
 - steps: the method in order, one step per item, in clear English, without step numbers. If the text only describes the method in a paragraph, split it into sensible steps.
+- description: one or two short English sentences that make the dish sound good, based only on the text.
+- difficulty: Easy, Medium or Hard for a home cook, judged from the steps and techniques.
 - servings, prepMinutes, cookMinutes: whole numbers if the text says or clearly implies them, otherwise 0.
 - category: the best fit of Breakfast, Lunch, Dinner, Snack or Baking (cakes, bread, cookies, pastries); Unknown if none fits.
 - notes: useful tips from the text, in English, as a short paragraph. Leave out hashtags, follow/like/share requests, ads and greetings. Empty string if there are none.

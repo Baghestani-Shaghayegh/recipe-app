@@ -1,4 +1,4 @@
-import { CATEGORIES, formatMinutes, totalMinutes, type Recipe } from './recipe';
+import { CATEGORIES, DIFFICULTIES, formatMinutes, totalMinutes, type Recipe } from './recipe';
 import { scaleIngredientText } from './scale';
 import { convertTemperatures, type UnitSystem } from './units';
 
@@ -41,6 +41,8 @@ export function recipeToText(
 export function sharedPayload(recipe: Recipe) {
   return {
     title: recipe.title,
+    description: recipe.description,
+    difficulty: recipe.difficulty,
     category: recipe.category,
     tags: recipe.tags,
     servings: recipe.servings,
@@ -95,6 +97,8 @@ export function recipeFromShared(
       : undefined;
   return {
     title: r.title.trim(),
+    description: optionalString(r.description),
+    difficulty: DIFFICULTIES.find((d) => d === r.difficulty),
     category: CATEGORIES.find((c) => c === r.category),
     tags: r.tags,
     servings: optionalNumber(r.servings),

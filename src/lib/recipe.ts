@@ -3,6 +3,9 @@ import type { Ingredient } from './ingredients';
 import type { Nutrients } from './nutrition';
 
 export const CATEGORIES = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Baking'] as const;
+
+export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
 export type Category = (typeof CATEGORIES)[number];
 
 // Categories from earlier versions of the app, and what they became.
@@ -18,10 +21,14 @@ export function normalizeCategory(value: unknown): Category | undefined {
 export type Recipe = {
   id: string;
   title: string;
+  /** A sentence or two about the dish, shown under the name. */
+  description?: string;
   photoUri?: string;
   category?: Category;
   tags: string[];
   servings?: number;
+  /** How hard it is to make; estimated from the steps and time when not set. */
+  difficulty?: Difficulty;
   prepMinutes?: number;
   cookMinutes?: number;
   ingredients: Ingredient[];
@@ -114,4 +121,17 @@ export function allTags(recipes: Recipe[]): string[] {
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([t]) => t);
+}
+
+/** The recipe's skill level: the one set on it, or a guess from its steps, ingredients and time. */
+export function difficultyOf(
+  recipe: Pick<Recipe, 'difficulty' | 'steps' | 'ingredients' | 'prepMinutes' | 'cookMinutes'>,
+): Difficulty {
+  if (recipe.difficulty) return recipe.difficulty;
+  const minutes = totalMinutes(recipe) ?? 0;
+  const steps = recipe.steps.length;
+  const items = recipe.ingredients.length;
+  if (minutes > 90 || steps > 10 || items > 14) return 'Hard';
+  if (minutes > 40 || steps > 6 || items > 9) return 'Medium';
+  return 'Easy';
 }

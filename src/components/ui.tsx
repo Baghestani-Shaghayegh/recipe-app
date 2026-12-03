@@ -9,7 +9,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { Spacing, useTheme } from '@/constants/theme';
+import { SerifFont, Spacing, useTheme } from '@/constants/theme';
 
 export function Chip({
   label,
@@ -175,5 +175,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
-  sectionTitle: { fontSize: 20, fontWeight: '700', marginBottom: Spacing.two },
+  sectionTitle: {
+    fontFamily: SerifFont,
+    fontSize: 22,
+    fontWeight: '500',
+    marginBottom: Spacing.two,
+  },
 });

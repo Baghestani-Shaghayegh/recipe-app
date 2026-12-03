@@ -5,27 +5,33 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Share, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { NutritionPanel } from '@/components/nutrition-panel';
-import { Button, Chip, confirm, SectionTitle } from '@/components/ui';
+import { Chip, confirm } from '@/components/ui';
 import { Features } from '@/constants/features';
-import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
+import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
 import { isStaple, pantryHas } from '@/lib/pantry';
 import { recipeToText, sharedPayload } from '@/lib/share';
 import { findSubstitutions } from '@/lib/substitutions';
 import { deleteRecipePhoto } from '@/lib/photos';
-import { formatMinutes, MAX_RATING, nextRating, totalMinutes } from '@/lib/recipe';
+import { ingredientEmoji } from '@/lib/ingredient-emoji';
+import { servingNutrition } from '@/lib/nutrition';
+import { difficultyOf, formatMinutes, MAX_RATING, nextRating, totalMinutes } from '@/lib/recipe';
 import { MAX_SERVINGS, MIN_SERVINGS, scaleFactor, scaleIngredientText } from '@/lib/scale';
 import { convertTemperatures, UNIT_SYSTEMS, type UnitSystem } from '@/lib/units';
 import { useAccount } from '@/store/account';
 import { useKitchen } from '@/store/kitchen';
 import { useRecipes } from '@/store/recipes';
+import { useShopping } from '@/store/shopping';
 
 export default function RecipeDetailScreen() {
   const c = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { recipes, loaded, deleteRecipe, patchRecipe } = useRecipes();
   const { pantry, isInMakeNext, toggleMakeNext, markCooked, cooked } = useKitchen();
+  const { extras, addExtras, removeExtra } = useShopping();
   const recipe = recipes.find((r) => r.id === id);
   // Serving size picked on this screen only; the saved recipe is never changed.
   const [chosenServings, setChosenServings] = useState<number>();
@@ -33,6 +39,7 @@ export default function RecipeDetailScreen() {
   const [shareNote, setShareNote] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
   const account = useAccount();
+  const insets = useSafeAreaInsets();
 
   if (!recipe) {
     return (
@@ -49,12 +56,19 @@ export default function RecipeDetailScreen() {
   const servings = chosenServings ?? baseServings;
   const factor = scaleFactor(baseServings, servings);
   const total = totalMinutes(recipe);
-  const facts = [
-    recipe.prepMinutes !== undefined ? ['Prep', formatMinutes(recipe.prepMinutes)] : undefined,
-    recipe.cookMinutes !== undefined ? ['Cook', formatMinutes(recipe.cookMinutes)] : undefined,
-    total !== undefined ? ['Total', formatMinutes(total)] : undefined,
-    baseServings !== undefined ? ['Serves', String(baseServings)] : undefined,
-  ].filter((f): f is string[] => !!f);
+  const nutrition = servingNutrition(recipe);
+  // The four numbers under the title: skill level, time, ingredients and calories.
+  const stats: [string, string][] = [
+    ['Skill level', difficultyOf(recipe)],
+    ['Cook time', total !== undefined ? formatMinutes(total) : '—'],
+    ['Ingredients', String(recipe.ingredients.length)],
+    [
+      'Est. calories',
+      nutrition
+        ? `${nutrition.source === 'estimate' ? '~' : ''}${Math.round(nutrition.values.kcal)}`
+        : '—',
+    ],
+  ];
 
   const inMakeNext = isInMakeNext(recipe.id);
   const timesCooked = cooked.filter((e) => e.recipeId === recipe.id);
@@ -64,10 +78,10 @@ export default function RecipeDetailScreen() {
         day: 'numeric',
       })
     : undefined;
+  // In the pantry (basics like salt and water count once there's a pantry), or missing.
   const ingredientStatus = (name: string) =>
-    !pantry.length || isStaple(name) ? 'unknown' : pantryHas(pantry, name) ? 'have' : 'missing';
-  const counted = recipe.ingredients.filter((i) => ingredientStatus(i.name) !== 'unknown');
-  const haveCount = counted.filter((i) => ingredientStatus(i.name) === 'have').length;
+    pantry.length && (isStaple(name) || pantryHas(pantry, name)) ? 'have' : 'missing';
+  const haveCount = recipe.ingredients.filter((i) => ingredientStatus(i.name) === 'have').length;
 
   const onShare = async () => {
     const message = recipeToText(recipe, { factor, servings, units });
@@ -156,138 +170,259 @@ export default function RecipeDetailScreen() {
     },
   ];
 
-  const listLabel = Features.makeNextTab
-    ? inMakeNext
-      ? '✓ In make next'
-      : '+ Add to make next'
-    : inMakeNext
-      ? '✓ On shopping list'
-      : '+ Shopping list';
   const canCook = Features.cookingMode && recipe.steps.length > 0;
+  const canScale = Features.scaleServings && baseServings !== undefined && servings !== undefined;
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: recipe.title, headerRight: headerButtons }} />
-      <ActionSheet visible={menuOpen} actions={menuActions} onClose={() => setMenuOpen(false)} />
+    <View style={[styles.screen, { backgroundColor: c.background }]}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <Stack.Screen options={{ title: recipe.title, headerRight: headerButtons }} />
+        <ActionSheet visible={menuOpen} actions={menuActions} onClose={() => setMenuOpen(false)} />
 
-      {recipe.photoUri ? (
-        <Image source={{ uri: recipe.photoUri }} style={styles.photo} contentFit="cover" />
-      ) : null}
-
-      <View style={styles.block}>
-        <Text style={[styles.title, { color: c.text }]}>{recipe.title}</Text>
-        {recipe.category || recipe.tags.length ? (
-          <Text style={[styles.meta, { color: c.textSecondary }]}>
-            {[recipe.category, ...recipe.tags.map((t) => `#${t}`)].filter(Boolean).join('  ·  ')}
-          </Text>
-        ) : null}
-      </View>
-
-      {Features.favoritesAndRatings ? (
-        <View style={styles.ratingRow}>
-          <Pressable
-            onPress={() => patchRecipe(recipe.id, { favorite: !recipe.favorite })}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !!recipe.favorite }}
-            accessibilityLabel={recipe.favorite ? 'Remove from favorites' : 'Add to favorites'}>
-            <Text style={[styles.heart, { color: recipe.favorite ? c.accent : c.textSecondary }]}>
-              {recipe.favorite ? '♥' : '♡'}
-            </Text>
-          </Pressable>
-          <View style={styles.stars}>
-            {Array.from({ length: MAX_RATING }, (_, i) => i + 1).map((n) => (
-              <Pressable
-                key={n}
-                onPress={() => patchRecipe(recipe.id, { rating: nextRating(recipe.rating, n) })}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={`Rate ${n} of ${MAX_RATING}`}>
-                <Text
-                  style={[
-                    styles.star,
-                    { color: n <= (recipe.rating ?? 0) ? c.accent : c.textSecondary },
-                  ]}>
-                  {n <= (recipe.rating ?? 0) ? '★' : '☆'}
-                </Text>
-              </Pressable>
-            ))}
+        {recipe.photoUri ? (
+          <Image source={{ uri: recipe.photoUri }} style={styles.photo} contentFit="cover" />
+        ) : (
+          <View style={[styles.photo, styles.photoPlaceholder, { backgroundColor: c.chip }]}>
+            <Text style={styles.photoEmoji}>🍽️</Text>
           </View>
-        </View>
-      ) : null}
+        )}
 
-      {facts.length ? (
-        <View style={[styles.facts, { backgroundColor: c.card, borderColor: c.border }]}>
-          {facts.map(([label, value]) => (
-            <View key={label} style={styles.fact}>
-              <Text style={[styles.factLabel, { color: c.textSecondary }]}>{label}</Text>
-              <Text style={[styles.factValue, { color: c.text }]}>{value}</Text>
+        <View style={styles.block}>
+          <Text style={[styles.title, { color: c.text }]}>{recipe.title}</Text>
+          {recipe.category || recipe.tags.length ? (
+            <Text style={[styles.meta, { color: c.textSecondary }]}>
+              {[recipe.category, ...recipe.tags.map((t) => `#${t}`)].filter(Boolean).join('  ·  ')}
+            </Text>
+          ) : null}
+          {recipe.description ? (
+            <Text style={[styles.description, { color: c.textSecondary }]}>
+              {recipe.description}
+            </Text>
+          ) : null}
+        </View>
+
+        {Features.favoritesAndRatings ? (
+          <View style={styles.ratingRow}>
+            <Pressable
+              onPress={() => patchRecipe(recipe.id, { favorite: !recipe.favorite })}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: !!recipe.favorite }}
+              accessibilityLabel={recipe.favorite ? 'Remove from favorites' : 'Add to favorites'}>
+              <Text style={[styles.heart, { color: recipe.favorite ? c.accent : c.textSecondary }]}>
+                {recipe.favorite ? '♥' : '♡'}
+              </Text>
+            </Pressable>
+            <View style={styles.stars}>
+              {Array.from({ length: MAX_RATING }, (_, i) => i + 1).map((n) => (
+                <Pressable
+                  key={n}
+                  onPress={() => patchRecipe(recipe.id, { rating: nextRating(recipe.rating, n) })}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rate ${n} of ${MAX_RATING}`}>
+                  <Text
+                    style={[
+                      styles.star,
+                      { color: n <= (recipe.rating ?? 0) ? c.accent : c.textSecondary },
+                    ]}>
+                    {n <= (recipe.rating ?? 0) ? '★' : '☆'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.stats}>
+          {stats.map(([label, value]) => (
+            <View key={label} style={styles.stat}>
+              <Text style={[styles.statLabel, { color: c.textSecondary }]} numberOfLines={1}>
+                {label}
+              </Text>
+              <Text style={[styles.statValue, { color: c.text }]} numberOfLines={1}>
+                {value}
+              </Text>
             </View>
           ))}
         </View>
-      ) : null}
 
-      <View style={styles.block}>
-        <View style={styles.buttons}>
-          {canCook ? (
-            <View style={styles.flex}>
-              <Button
-                label="Start cooking"
-                onPress={() =>
-                  router.push({
-                    pathname: '/recipe/cook',
-                    params: {
-                      id: recipe.id,
-                      ...(servings !== undefined && { servings: String(servings) }),
-                      units,
-                    },
-                  })
-                }
-              />
-            </View>
-          ) : null}
-          <View style={styles.flex}>
-            <Button
-              label={listLabel}
-              variant={canCook || inMakeNext ? 'secondary' : 'primary'}
-              onPress={() => toggleMakeNext(recipe.id)}
-            />
-          </View>
-        </View>
-        {shareNote ? (
-          <Text style={[styles.meta, { color: c.textSecondary }]}>{shareNote}</Text>
-        ) : null}
-        {timesCooked.length ? (
-          <Text style={[styles.meta, { color: c.textSecondary }]}>
-            Cooked {timesCooked.length === 1 ? 'once' : `${timesCooked.length} times`} · last on{' '}
-            {lastCooked}
-          </Text>
-        ) : null}
-      </View>
-
-      {recipe.ingredients.length ? (
         <View style={styles.block}>
-          <SectionTitle>Ingredients</SectionTitle>
-          {counted.length ? (
+          {shareNote ? (
+            <Text style={[styles.meta, { color: c.textSecondary }]}>{shareNote}</Text>
+          ) : null}
+          {timesCooked.length ? (
             <Text style={[styles.meta, { color: c.textSecondary }]}>
-              You have {haveCount} of {counted.length} in your pantry
+              Cooked {timesCooked.length === 1 ? 'once' : `${timesCooked.length} times`} · last on{' '}
+              {lastCooked}
             </Text>
           ) : null}
-          {Features.unitSwitch ? (
-            <View style={styles.unitRow}>
-              {UNIT_SYSTEMS.map((u) => (
-                <Chip
-                  key={u.id}
-                  label={u.label}
-                  selected={units === u.id}
-                  onPress={() => setUnits(u.id)}
+        </View>
+
+        {recipe.ingredients.length ? (
+          <View style={styles.block}>
+            <View style={styles.sectionHead}>
+              <Text style={[styles.heading, { color: c.text }]}>Ingredients</Text>
+              <Pressable
+                onPress={() => toggleMakeNext(recipe.id)}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  inMakeNext ? 'Remove all from shopping list' : 'Add all to shopping list'
+                }
+                style={({ pressed }) => [
+                  styles.addAll,
+                  { borderColor: c.border, backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+                ]}>
+                <Text style={[styles.addAllText, { color: inMakeNext ? c.accent : c.text }]}>
+                  {inMakeNext ? 'Added' : 'Add all'}
+                </Text>
+                <Ionicons
+                  name={inMakeNext ? 'checkmark' : 'add'}
+                  size={16}
+                  color={inMakeNext ? c.accent : c.text}
                 />
-              ))}
+              </Pressable>
             </View>
-          ) : null}
-          {Features.scaleServings && baseServings !== undefined && servings !== undefined ? (
-            <View style={styles.stepper}>
-              <Text style={[styles.meta, { color: c.textSecondary }]}>Servings</Text>
+            <Text style={[styles.meta, { color: c.textSecondary }]}>
+              You have {haveCount} of {recipe.ingredients.length} ingredient
+              {recipe.ingredients.length === 1 ? '' : 's'}
+            </Text>
+            {Features.unitSwitch ? (
+              <View style={styles.unitRow}>
+                {UNIT_SYSTEMS.map((u) => (
+                  <Chip
+                    key={u.id}
+                    label={u.label}
+                    selected={units === u.id}
+                    onPress={() => setUnits(u.id)}
+                  />
+                ))}
+              </View>
+            ) : null}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.tilesScroller}
+              contentContainerStyle={styles.tiles}>
+              {recipe.ingredients.map((ing, i) => {
+                const text = scaleIngredientText(ing, factor, units);
+                // Matched by name, so it stays ticked when the servings change.
+                const name = (ing.name || text).toLowerCase();
+                const extra = extras.find((e) => {
+                  const n = e.name.toLowerCase();
+                  return n === text.toLowerCase() || n === name || n.endsWith(` ${name}`);
+                });
+                const status = ingredientStatus(ing.name);
+                const have = status === 'have';
+                // Missing items go to the shopping list one by one, or all at once with Add all.
+                const listed = !have && (inMakeNext || !!extra);
+                const amount =
+                  ing.name && text.toLowerCase().endsWith(ing.name.toLowerCase())
+                    ? text.slice(0, text.length - ing.name.length).trim()
+                    : '';
+                return (
+                  <View key={i} style={styles.tile}>
+                    <View
+                      style={[
+                        styles.tilePicture,
+                        { backgroundColor: c.card, borderColor: c.border },
+                      ]}>
+                      <Text style={styles.tileEmoji}>{ingredientEmoji(ing.name || text)}</Text>
+                      <Pressable
+                        onPress={() => (extra ? removeExtra(extra.id) : addExtras(text))}
+                        disabled={have || inMakeNext}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          have
+                            ? `${text}: in your pantry`
+                            : listed
+                              ? `${text}: on the shopping list`
+                              : `Add ${text} to the shopping list`
+                        }
+                        style={[
+                          styles.tileButton,
+                          have || listed
+                            ? { backgroundColor: c.accent, borderColor: c.accent }
+                            : { backgroundColor: c.background, borderColor: c.border },
+                        ]}>
+                        <Ionicons
+                          name={have ? 'checkmark' : listed ? 'cart' : 'add'}
+                          size={13}
+                          color={have || listed ? c.accentText : c.text}
+                        />
+                      </Pressable>
+                    </View>
+                    <Text style={[styles.tileName, { color: c.text }]} numberOfLines={2}>
+                      {(ing.name || text).replace(/^./, (ch) => ch.toUpperCase())}
+                    </Text>
+                    {amount ? (
+                      <Text
+                        style={[styles.tileAmount, { color: c.textSecondary }]}
+                        numberOfLines={1}>
+                        {amount}
+                      </Text>
+                    ) : null}
+                    {listed ? (
+                      <Text style={[styles.tileAmount, { color: c.accent }]} numberOfLines={1}>
+                        On list
+                      </Text>
+                    ) : null}
+                    {Features.substitutions && !have && findSubstitutions(ing.name) ? (
+                      <Text style={[styles.swap, { color: c.textSecondary }]} numberOfLines={3}>
+                        Try: {findSubstitutions(ing.name)!.join('; ')}
+                      </Text>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {Features.nutrition ? <NutritionPanel recipe={recipe} /> : null}
+
+        {recipe.steps.length ? (
+          <View style={styles.block}>
+            <Text style={[styles.heading, { color: c.text }]}>Steps</Text>
+            {recipe.steps.map((step, i) => (
+              <View key={i} style={styles.row}>
+                <Text style={[styles.stepNumber, { color: c.accent }]}>{i + 1}</Text>
+                <Text style={[styles.body, { color: c.text }]}>
+                  {convertTemperatures(step, units)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {recipe.notes ? (
+          <View style={styles.block}>
+            <Text style={[styles.heading, { color: c.text }]}>Notes</Text>
+            <Text style={[styles.body, { color: c.text }]}>{recipe.notes}</Text>
+          </View>
+        ) : null}
+
+        {recipe.sourceUrl ? (
+          <Pressable onPress={() => Linking.openURL(recipe.sourceUrl!)} accessibilityRole="link">
+            <Text style={[styles.link, { color: c.accent }]} numberOfLines={1}>
+              Source: {recipe.sourceUrl}
+            </Text>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+      {canScale || canCook ? (
+        <View
+          style={[
+            styles.bottomBar,
+            {
+              backgroundColor: c.background,
+              borderTopColor: c.border,
+              paddingBottom: Spacing.three + insets.bottom,
+            },
+          ]}>
+          {canScale ? (
+            <View style={styles.cookingFor}>
               <Pressable
                 onPress={() => setChosenServings(Math.max(MIN_SERVINGS, servings - 1))}
                 disabled={servings <= MIN_SERVINGS}
@@ -295,10 +430,17 @@ export default function RecipeDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Fewer servings"
                 style={[styles.stepButton, { borderColor: c.border, backgroundColor: c.card }]}>
-                <Text style={[styles.stepButtonText, { color: c.text }]}>−</Text>
+                <Ionicons name="remove" size={18} color={c.text} />
               </Pressable>
-              <Text style={[styles.servings, { color: c.text }]} accessibilityLiveRegion="polite">
-                {servings}
+              <Text
+                style={[styles.cookingForText, { color: c.textSecondary }]}
+                numberOfLines={1}
+                accessibilityLiveRegion="polite"
+                accessibilityLabel={`Cooking for ${servings}`}>
+                Cooking for:
+              </Text>
+              <Text style={[styles.servings, { color: c.text }]}>
+                {String(servings).padStart(2, '0')}
               </Text>
               <Pressable
                 onPress={() => setChosenServings(Math.min(MAX_SERVINGS, servings + 1))}
@@ -307,78 +449,63 @@ export default function RecipeDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="More servings"
                 style={[styles.stepButton, { borderColor: c.border, backgroundColor: c.card }]}>
-                <Text style={[styles.stepButtonText, { color: c.text }]}>+</Text>
+                <Ionicons name="add" size={18} color={c.text} />
               </Pressable>
-              {servings !== baseServings ? (
-                <Pressable onPress={() => setChosenServings(undefined)} hitSlop={8}>
-                  <Text style={[styles.meta, { color: c.accent }]}>Reset to {baseServings}</Text>
-                </Pressable>
-              ) : null}
             </View>
           ) : null}
-          {recipe.ingredients.map((ing, i) => {
-            const status = ingredientStatus(ing.name);
-            return (
-              <View key={i} style={styles.row}>
-                <Text
-                  style={[styles.bullet, { color: status === 'have' ? c.accent : c.textSecondary }]}
-                  accessibilityLabel={
-                    status === 'have' ? 'In pantry' : status === 'missing' ? 'Missing' : undefined
-                  }>
-                  {status === 'have' ? '✓' : status === 'missing' ? '○' : '•'}
-                </Text>
-                <View style={styles.flex}>
-                  <Text style={[styles.body, { color: c.text }]}>
-                    {scaleIngredientText(ing, factor, units)}
-                  </Text>
-                  {Features.substitutions && status === 'missing' && findSubstitutions(ing.name) ? (
-                    <Text style={[styles.swap, { color: c.textSecondary }]}>
-                      No {ing.name.split(',')[0]}? Try: {findSubstitutions(ing.name)!.join('; ')}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            );
-          })}
+          {canCook ? (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/recipe/cook',
+                  params: {
+                    id: recipe.id,
+                    ...(servings !== undefined && { servings: String(servings) }),
+                    units,
+                  },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Start cooking"
+              style={({ pressed }) => [
+                styles.startButton,
+                !canScale && styles.flex,
+                { backgroundColor: c.accent, opacity: pressed ? 0.85 : 1 },
+              ]}>
+              <Text style={[styles.startText, { color: c.accentText }]}>Start Cooking</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
-
-      {Features.nutrition ? <NutritionPanel recipe={recipe} /> : null}
-
-      {recipe.steps.length ? (
-        <View style={styles.block}>
-          <SectionTitle>Steps</SectionTitle>
-          {recipe.steps.map((step, i) => (
-            <View key={i} style={styles.row}>
-              <Text style={[styles.stepNumber, { color: c.accent }]}>{i + 1}</Text>
-              <Text style={[styles.body, { color: c.text }]}>
-                {convertTemperatures(step, units)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {recipe.notes ? (
-        <View style={styles.block}>
-          <SectionTitle>Notes</SectionTitle>
-          <Text style={[styles.body, { color: c.text }]}>{recipe.notes}</Text>
-        </View>
-      ) : null}
-
-      {recipe.sourceUrl ? (
-        <Pressable onPress={() => Linking.openURL(recipe.sourceUrl!)} accessibilityRole="link">
-          <Text style={[styles.link, { color: c.accent }]} numberOfLines={1}>
-            Source: {recipe.sourceUrl}
-          </Text>
-        </Pressable>
-      ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1 },
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  cookingFor: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  cookingForText: { fontSize: 14, flexShrink: 1 },
+  startButton: {
+    minHeight: 52,
+    borderRadius: 16,
+    paddingHorizontal: Spacing.four,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  startText: { fontSize: 17, fontWeight: '700' },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -394,9 +521,54 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingBottom: Spacing.six * 2,
   },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 16 },
+  photo: { width: '100%', aspectRatio: 3 / 2, borderRadius: 20, overflow: 'hidden' },
+  photoPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+  photoEmoji: { fontSize: 64 },
+  description: { fontSize: 16, lineHeight: 23 },
+  heading: { fontFamily: SerifFont, fontSize: 24, fontWeight: '500' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  addAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+  },
+  addAllText: { fontSize: 15, fontWeight: '500' },
+  stats: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two },
+  stat: { flexShrink: 1, gap: 4 },
+  statLabel: { fontSize: 13 },
+  statValue: { fontSize: 17, fontWeight: '600' },
+  // The tiles run to the screen edges so they scroll under them.
+  tilesScroller: { marginHorizontal: -Spacing.four },
+  tiles: { gap: Spacing.three, paddingHorizontal: Spacing.four, paddingTop: Spacing.one },
+  tile: { width: 92, gap: 4 },
+  tilePicture: {
+    width: 92,
+    height: 92,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileEmoji: { fontSize: 44 },
+  tileButton: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileName: { fontSize: 14, fontWeight: '600', lineHeight: 18 },
+  tileAmount: { fontSize: 13 },
   block: { gap: Spacing.two },
-  title: { fontSize: 28, fontWeight: '800' },
+  title: { fontFamily: SerifFont, fontSize: 30, fontWeight: '500', lineHeight: 38 },
   meta: { fontSize: 15 },
   swap: { fontSize: 14, lineHeight: 20, fontStyle: 'italic' },
   unitRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },

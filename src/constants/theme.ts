@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 export const Colors = {
   light: {
@@ -43,3 +43,10 @@ export const MaxContentWidth = 720;
 export function useTheme(): ThemeColors {
   return useColorScheme() === 'dark' ? Colors.dark : Colors.light;
 }
+
+/** The serif used for recipe names and section headings (system fonts, nothing to download). */
+export const SerifFont = Platform.select({
+  ios: 'Georgia',
+  android: 'serif',
+  default: 'Georgia, "Times New Roman", serif',
+});

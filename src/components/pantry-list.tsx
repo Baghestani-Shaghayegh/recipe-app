@@ -1,12 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { AddBox } from '@/components/add-box';
 import { Button, Chip } from '@/components/ui';
 import { Features } from '@/constants/features';
-import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
-import { daysLeft, describeExpiry, EXPIRY_OPTIONS, expiryIn, USE_SOON_DAYS } from '@/lib/expiry';
+import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
+import { daysLeft, describeUseBy, EXPIRY_OPTIONS, expiryIn, USE_SOON_DAYS } from '@/lib/expiry';
+import { guessSection, SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
 import { useKitchen } from '@/store/kitchen';
 
 /**
@@ -20,7 +22,24 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
   const [text, setText] = useState('');
   const [message, setMessage] = useState<string>();
 
-  const sorted = useMemo(() => [...pantry].sort((a, b) => a.localeCompare(b)), [pantry]);
+  // Things close to their date first (Use soon), then everything else by store section.
+  const sections = useMemo(() => {
+    const soon = pantry
+      .filter((item) => expiry[item] && daysLeft(expiry[item]) <= USE_SOON_DAYS)
+      .sort((a, b) => daysLeft(expiry[a]) - daysLeft(expiry[b]) || a.localeCompare(b));
+    const rest = pantry.filter((item) => !soon.includes(item));
+    return [
+      ...(soon.length ? [{ key: 'soon', title: 'Use soon', soon: true, data: soon }] : []),
+      ...STORE_SECTIONS.map((section) => ({
+        key: section,
+        title: SECTION_LABELS[section],
+        soon: false,
+        data: rest
+          .filter((item) => guessSection(item) === section)
+          .sort((a, b) => a.localeCompare(b)),
+      })).filter((s) => s.data.length),
+    ];
+  }, [pantry, expiry]);
 
   const add = () => {
     if (!text.trim()) return;
@@ -35,7 +54,7 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
         <Button label="What can I make" onPress={onSeeRecipes} disabled={!pantry.length} />
       ) : null}
       <Text style={[styles.intro, { color: c.textSecondary }]}>
-        Add what you have at home. Salt, pepper, oil and water are always counted as there.
+        Add what you have at home. Tap an item to change how long it keeps.
       </Text>
       <AddBox
         value={text}
@@ -53,11 +72,17 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.background }]}>
-      <FlatList
-        data={sorted}
+      <SectionList
+        sections={sections}
         keyExtractor={(item) => item}
         ListHeaderComponent={header}
-        renderItem={({ item }) => (
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => (
+          <Text style={[styles.sectionTitle, { color: section.soon ? c.danger : c.text }]}>
+            {section.title}
+          </Text>
+        )}
+        renderItem={({ item, section }) => (
           <View style={[styles.itemBlock, { borderBottomColor: c.border }]}>
             <View style={styles.item}>
               <Pressable
@@ -67,7 +92,8 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
                 accessibilityRole={Features.expiryDates ? 'button' : 'text'}
                 accessibilityLabel={Features.expiryDates ? `Best-before date for ${item}` : item}>
                 <Text style={[styles.itemText, { color: c.text }]}>{item}</Text>
-                {Features.expiryDates && expiry[item] ? (
+                {/* Only worth a line once it's within a week. */}
+                {Features.expiryDates && expiry[item] && daysLeft(expiry[item]) <= 7 ? (
                   <Text
                     style={[
                       styles.expiry,
@@ -75,10 +101,20 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
                         color: daysLeft(expiry[item]) <= USE_SOON_DAYS ? c.danger : c.textSecondary,
                       },
                     ]}>
-                    {describeExpiry(daysLeft(expiry[item]))}
+                    {describeUseBy(daysLeft(expiry[item]))}
                   </Text>
                 ) : null}
               </Pressable>
+              {section.soon ? (
+                <Pressable
+                  onPress={() => router.navigate({ pathname: '/', params: { q: item } })}
+                  hitSlop={8}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Recipes with ${item}`}
+                  style={styles.recipesLink}>
+                  <Text style={[styles.recipesLinkText, { color: c.accent }]}>Recipes</Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 onPress={() => removeFromPantry(item)}
                 hitSlop={10}
@@ -146,5 +182,13 @@ const styles = StyleSheet.create({
   expiry: { fontSize: 13 },
   expiryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   itemText: { fontSize: 16, textTransform: 'capitalize' },
+  sectionTitle: {
+    fontFamily: SerifFont,
+    fontSize: 20,
+    marginTop: Spacing.four,
+    marginBottom: Spacing.one,
+  },
+  recipesLink: { paddingHorizontal: Spacing.three },
+  recipesLinkText: { fontSize: 14, fontWeight: '600' },
   empty: { fontSize: 15, textAlign: 'center', paddingVertical: Spacing.five },
 });

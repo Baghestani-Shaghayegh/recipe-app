@@ -4,9 +4,11 @@ import { test } from 'node:test';
 import {
   daysLeft,
   describeExpiry,
+  describeUseBy,
   expiringItems,
   expiryIn,
   recipesToUseUp,
+  shelfLifeDays,
 } from '../src/lib/expiry.ts';
 import { parseIngredientList } from '../src/lib/ingredients.ts';
 import type { Recipe } from '../src/lib/recipe.ts';
@@ -78,4 +80,24 @@ test('recipesToUseUp ranks recipes by how many expiring items they use', () => {
     ['spinach', 'milk'],
   );
   assert.deepEqual(recipesToUseUp(recipes, []), []);
+});
+
+test('guesses how long fresh food keeps, and leaves dry goods undated', () => {
+  assert.equal(shelfLifeDays('chicken thighs'), 3);
+  assert.equal(shelfLifeDays('salmon'), 2);
+  assert.equal(shelfLifeDays('fresh parsley'), 5);
+  assert.equal(shelfLifeDays('milk'), 7);
+  assert.equal(shelfLifeDays('cherry tomatoes'), 6);
+  assert.equal(shelfLifeDays('eggs'), 21);
+  assert.equal(shelfLifeDays('onions'), 30);
+  assert.equal(shelfLifeDays('rice'), undefined);
+  assert.equal(shelfLifeDays('olive oil'), undefined);
+  assert.equal(shelfLifeDays('canned chickpeas'), undefined);
+});
+
+test('says when to use something by', () => {
+  assert.equal(describeUseBy(-1), 'Past its date');
+  assert.equal(describeUseBy(0), 'Use today');
+  assert.equal(describeUseBy(1), 'Use by tomorrow');
+  assert.equal(describeUseBy(3), 'Use within 3 days');
 });

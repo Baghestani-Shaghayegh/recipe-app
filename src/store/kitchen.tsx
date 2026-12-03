@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo } from 'react';
 
-import type { Expiry } from '@/lib/expiry';
+import { expiryIn, shelfLifeDays, type Expiry } from '@/lib/expiry';
 import { newPantryItems } from '@/lib/pantry';
 
 import { usePersistedState } from './persisted';
@@ -42,13 +42,24 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
   );
   const [cooked, setCooked, cookedLoaded] = usePersistedState<CookedEntry[]>('cooked.v1', () => []);
 
+  // Fresh food gets a rough best-before date when it's added, so it can show under Use soon.
   const addToPantry = useCallback(
     (text: string) => {
       const added = newPantryItems(pantry, text);
-      if (added.length) setPantry((prev) => [...added, ...prev]);
+      if (!added.length) return 0;
+      setPantry((prev) => [...added, ...prev]);
+      const dated = added
+        .map((item) => [item, shelfLifeDays(item)] as const)
+        .filter((e): e is readonly [string, number] => e[1] !== undefined);
+      if (dated.length) {
+        setExpiryState((prev) => ({
+          ...prev,
+          ...Object.fromEntries(dated.map(([item, days]) => [item, prev[item] ?? expiryIn(days)])),
+        }));
+      }
       return added.length;
     },
-    [pantry, setPantry],
+    [pantry, setPantry, setExpiryState],
   );
 
   const setExpiry = useCallback(

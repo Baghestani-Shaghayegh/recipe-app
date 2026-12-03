@@ -40,10 +40,16 @@ export type RecipePick = {
  * Your recipes as a grid with search and filters: the Recipes tab, and the page for choosing a
  * recipe for the meal plan (`pick`).
  */
-export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
+export function RecipeBrowser({
+  pick,
+  initialQuery,
+}: {
+  pick?: RecipePick;
+  initialQuery?: string;
+}) {
   const c = useTheme();
   const { recipes, loaded } = useRecipes();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [category, setCategory] = useState<Category | undefined>(pick?.category);
   const [maxMinutes, setMaxMinutes] = useState<number>();
   const [tags, setTags] = useState<string[]>([]);

@@ -66,3 +66,37 @@ export function recipesToUseUp(recipes: Recipe[], expiring: ExpiringItem[]): Use
         Math.min(...a.uses.map((u) => u.daysLeft)) - Math.min(...b.uses.map((u) => u.daysLeft)),
     );
 }
+
+// Rough fridge or counter life of fresh food, in days, for a best-before date when it's added.
+// Checked in order, so more specific words come first. Dry goods and tins aren't listed.
+const SHELF_LIFE: [RegExp, number][] = [
+  [/\b(fish|salmon|tuna steak|cod|prawns?|shrimps?|mince|ground (beef|lamb|pork|meat))\b/, 2],
+  [/\b(chicken|turkey|pork|beef|lamb|steak|sausages?|bacon)\b/, 3],
+  [/\b(berries|strawberr\w*|raspberr\w*|blueberr\w*|mushrooms?|spinach|lettuce|salad|rocket)\b/, 4],
+  [/\b(parsley|cilantro|coriander|basil|mint|dill|chives|herbs?|bean sprouts)\b/, 5],
+  [/\b(milk|cream|buttermilk|soft cheese|ricotta|mozzarella|feta|cottage cheese)\b/, 7],
+  [/\b(yogh?urt)\b/, 10],
+  [/\b(bread|bun|baguette|tortillas?|pita)\b/, 5],
+  [
+    /\b(tomato(es)?|avocados?|bananas?|peach(es)?|pears?|cucumbers?|zucchini|courgettes?|peppers?|broccoli|cauliflower|eggplant|aubergine|green beans)\b/,
+    6,
+  ],
+  [/\b(carrots?|celery|cabbage|leeks?|lemons?|limes?|oranges?|apples?|grapes?)\b/, 14],
+  [/\b(eggs?)\b/, 21],
+  [/\b(butter|hard cheese|cheddar|parmesan|cheese)\b/, 21],
+  [/\b(potato(es)?|sweet potato(es)?|onions?|garlic|ginger|squash|pumpkin)\b/, 30],
+];
+
+/** How many days a fresh food usually keeps, or undefined for things that keep for ages. */
+export function shelfLifeDays(name: string): number | undefined {
+  const n = name.toLowerCase();
+  return SHELF_LIFE.find(([re]) => re.test(n))?.[1];
+}
+
+/** "Use today", "Use within 3 days", "Past its date". */
+export function describeUseBy(left: number): string {
+  if (left < 0) return 'Past its date';
+  if (left === 0) return 'Use today';
+  if (left === 1) return 'Use by tomorrow';
+  return `Use within ${left} days`;
+}

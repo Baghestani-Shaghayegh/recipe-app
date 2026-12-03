@@ -10,21 +10,19 @@ import { Button, confirm, SectionTitle } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { guessSection, SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
-import { pantryHas } from '@/lib/pantry';
+import { newPantryItems, pantryHas } from '@/lib/pantry';
 import { dateKey } from '@/lib/plan';
 import { buildShoppingList, shoppingKey, shoppingListText, shoppingRecipes } from '@/lib/shopping';
 import { useKitchen } from '@/store/kitchen';
 import { usePlan } from '@/store/plan';
 import { useRecipes } from '@/store/recipes';
-import { extraKey, useShopping } from '@/store/shopping';
+import { useShopping } from '@/store/shopping';
 
 export default function ShoppingScreen() {
   const c = useTheme();
   const { recipes } = useRecipes();
-  const { makeNext, pantry, addToPantry, toggleMakeNext } = useKitchen();
+  const { makeNext, pantry, addToPantry, removeFromPantry, toggleMakeNext } = useKitchen();
   const {
-    isChecked,
-    toggleChecked,
     extras,
     addExtras,
     removeExtra,
@@ -78,16 +76,44 @@ export default function ShoppingScreen() {
   const listExtras = extras
     .filter((e) => !e.section || (!pantryHas(pantry, e.name) && !itemKeys.has(shoppingKey(e.name))))
     .map((e) => ({ ...e, section: e.section ?? guessSection(e.name) }));
-  // Food that's ticked goes into the pantry when you're done shopping.
-  const tickedFood = [
-    ...items.filter((i) => isChecked(i.key)).map((i) => i.name),
-    ...listExtras
-      .filter((e) => e.section !== 'Other' && isChecked(extraKey(e.id)))
-      .map((e) => e.name),
-  ];
-  const tickedCount =
-    items.filter((i) => isChecked(i.key)).length +
-    extras.filter((e) => isChecked(extraKey(e.id))).length;
+  type ListExtra = (typeof listExtras)[number];
+
+  /**
+   * Ticking means you bought it: food goes straight into the pantry (which takes it off the
+   * list), anything else just comes off. The message offers Undo.
+   */
+  const bought = (names: string[], removed: ListExtra[]) => {
+    const food = [...names, ...removed.filter((e) => e.section !== 'Other').map((e) => e.name)];
+    const fresh = newPantryItems(pantry, food.join('\n'));
+    if (fresh.length) addToPantry(fresh.join('\n'));
+    removed.forEach((e) => removeExtra(e.id));
+    const count = names.length + removed.length;
+    const first = (names[0] ?? removed[0]?.name ?? '').replace(/^./, (ch) => ch.toUpperCase());
+    const shown = fresh.length || count;
+    setNote({
+      title:
+        count === 1
+          ? fresh.length
+            ? `${first} is in your pantry`
+            : `${first} ticked off`
+          : `${shown} item${shown === 1 ? '' : 's'} ${fresh.length ? 'added to your pantry' : 'ticked off'}`,
+      done: true,
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          fresh.forEach(removeFromPantry);
+          if (removed.length) addExtras(removed.map((e) => e.name).join('\n'));
+        },
+      },
+    });
+  };
+
+  // Bought everything on the list.
+  const allToPantry = () =>
+    bought(
+      items.map((i) => i.name),
+      listExtras,
+    );
 
   // Something already on the list isn't added a second time.
   const add = () => {
@@ -107,10 +133,8 @@ export default function ShoppingScreen() {
   const copyList = async () => {
     // Just what to buy, without amounts.
     const left = [
-      ...items.filter((i) => !isChecked(i.key)).map((i) => ({ name: i.name, section: i.section })),
-      ...listExtras
-        .filter((e) => !isChecked(extraKey(e.id)))
-        .map((e) => ({ name: e.name, section: e.section })),
+      ...items.map((i) => ({ name: i.name, section: i.section })),
+      ...listExtras.map((e) => ({ name: e.name, section: e.section })),
     ];
     if (!left.length) return setNote('Nothing left to buy.');
     try {
@@ -123,17 +147,6 @@ export default function ShoppingScreen() {
     } catch {
       setNote('Couldn’t copy the list.');
     }
-  };
-
-  const finishShopping = () => {
-    const added = tickedFood.length ? addToPantry(tickedFood.join('\n')) : 0;
-    clearChecked();
-    setNote({
-      title: added
-        ? `Added ${added} item${added === 1 ? '' : 's'} to your pantry`
-        : 'Cleared ticked items',
-      done: true,
-    });
   };
 
   const headerRight = () => (
@@ -169,7 +182,7 @@ export default function ShoppingScreen() {
             onSubmitEditing={add}
             submitBehavior="submit"
             returnKeyType="done"
-            placeholder="Add an item, e.g. paper towels"
+            placeholder="Add an item, e.g. tomatoes"
             placeholderTextColor={c.textSecondary}
             style={[
               styles.input,
@@ -197,7 +210,7 @@ export default function ShoppingScreen() {
 
         {queue.length && !items.length ? (
           <Text style={[styles.emptyText, { color: c.textSecondary }]}>
-            Nothing left to buy for these recipes.
+            All bought. Everything’s in your pantry.
           </Text>
         ) : null}
 
@@ -213,8 +226,7 @@ export default function ShoppingScreen() {
                   key={item.key}
                   label={item.name}
                   detail={`for ${item.recipes.join(', ')}`}
-                  checked={isChecked(item.key)}
-                  onToggle={() => toggleChecked(item.key)}
+                  onBought={() => bought([item.name], [])}
                   onRemove={() => skipItem(item.key)}
                 />
               ))}
@@ -223,8 +235,7 @@ export default function ShoppingScreen() {
                   key={e.id}
                   label={e.name}
                   detail={e.recipes?.length ? `for ${e.recipes.join(', ')}` : undefined}
-                  checked={isChecked(extraKey(e.id))}
-                  onToggle={() => toggleChecked(extraKey(e.id))}
+                  onBought={() => bought([], [e])}
                   onRemove={() => removeExtra(e.id)}
                 />
               ))}
@@ -232,27 +243,15 @@ export default function ShoppingScreen() {
           );
         })}
 
-        {tickedCount ? (
-          <View style={styles.section}>
-            <Button
-              label={
-                tickedFood.length
-                  ? `Done: put ${tickedFood.length} ticked in pantry`
-                  : `Clear ${tickedCount} ticked`
-              }
-              onPress={finishShopping}
-            />
-            {tickedFood.length && tickedCount > tickedFood.length ? (
-              <Text style={[styles.note, { color: c.textSecondary }]}>
-                Ticked things that aren’t food are just removed.
-              </Text>
-            ) : null}
+        {items.length || listExtras.length ? (
+          <View style={styles.listActions}>
+            <View style={styles.flex}>
+              <Button label="Clear list" variant="secondary" onPress={clearList} />
+            </View>
+            <View style={styles.flex}>
+              <Button label="Add all to pantry" onPress={allToPantry} />
+            </View>
           </View>
-        ) : null}
-        {!nothingPlanned ? (
-          <Pressable onPress={clearList} accessibilityRole="button" style={styles.clearList}>
-            <Text style={[styles.clearListText, { color: c.danger }]}>Clear list</Text>
-          </Pressable>
         ) : null}
       </ScrollView>
       <Toast message={note} onHide={() => setNote(undefined)} />
@@ -263,21 +262,21 @@ export default function ShoppingScreen() {
 function ItemRow({
   label,
   detail,
-  checked,
-  onToggle,
+  onBought,
   onRemove,
 }: {
   label: string;
   detail?: string;
-  checked: boolean;
-  onToggle: () => void;
+  /** Ticking it: you bought it. */
+  onBought: () => void;
   onRemove?: () => void;
 }) {
+  const checked = false;
   const c = useTheme();
   return (
     <View style={[styles.item, { borderBottomColor: c.border }]}>
       <Pressable
-        onPress={onToggle}
+        onPress={onBought}
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
         accessibilityLabel={label}
@@ -317,12 +316,8 @@ function ItemRow({
 }
 
 const styles = StyleSheet.create({
-  clearList: {
-    alignSelf: 'center',
-    paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.four,
-  },
-  clearListText: { fontSize: 15, fontWeight: '600' },
+  listActions: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.two },
+  flex: { flex: 1 },
   screen: { flex: 1 },
   forRecipes: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

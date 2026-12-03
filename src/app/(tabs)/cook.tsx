@@ -165,26 +165,24 @@ function MatchCard({ match }: { match: RecipeMatch }) {
   const total = match.have.length + match.missing.length;
   const missing = match.missing.length > 0;
 
-  // Version 1 has no Make next tab: the list is "what I'm shopping for" on the Shopping tab.
-  const listLabel = Features.makeNextTab
-    ? inList
-      ? '✓ In make next'
-      : '+ Make next'
-    : inList
-      ? '✓ On shopping list'
-      : '+ Shopping list';
-
   return (
     <RecipeCard
       recipe={match.recipe}
+      // Missing something: + puts it on the shopping list, ✓ when it's there.
+      badge={
+        missing || Features.makeNextTab
+          ? {
+              on: inList,
+              label: inList
+                ? `${match.recipe.title}: on the shopping list`
+                : `Add what's missing for ${match.recipe.title} to the shopping list`,
+              onPress: () => toggleMakeNext(match.recipe.id),
+            }
+          : undefined
+      }
       actions={
-        missing || Features.makeNextTab ? (
-          <CardAction
-            label={listLabel}
-            emphasis={!inList}
-            onPress={() => toggleMakeNext(match.recipe.id)}
-          />
-        ) : Features.cookingMode && match.recipe.steps.length ? (
+        missing || Features.makeNextTab ? undefined : Features.cookingMode &&
+          match.recipe.steps.length ? (
           <CardAction
             label="Start cooking"
             emphasis
@@ -196,7 +194,7 @@ function MatchCard({ match }: { match: RecipeMatch }) {
       }>
       {missing ? (
         <Text style={[styles.missing, { color: c.danger }]} numberOfLines={2}>
-          Missing: {match.missing.map((i) => i.name).join(', ')}
+          {match.missing.length} ingredient{match.missing.length === 1 ? '' : 's'} missing
         </Text>
       ) : (
         <Text style={[styles.have, { color: c.textSecondary }]} numberOfLines={2}>

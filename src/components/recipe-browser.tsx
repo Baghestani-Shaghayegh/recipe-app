@@ -97,7 +97,7 @@ export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
   const filterToggles: FilterToggle[] = [
     {
       key: 'match',
-      label: 'What can I make now',
+      label: 'Ready to cook',
       section: 'Pantry',
       on: matchPantry,
       onChange: setMatchPantry,

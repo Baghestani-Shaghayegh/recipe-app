@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Toast, type ToastMessage } from '@/components/toast';
-import { Button, Chip, SectionTitle } from '@/components/ui';
+import { Button, confirm, SectionTitle } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
-import { SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
+import { guessSection, SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
 import { pantryHas } from '@/lib/pantry';
 import { dateKey } from '@/lib/plan';
 import { buildShoppingList, shoppingKey, shoppingListText, shoppingRecipes } from '@/lib/shopping';
@@ -74,14 +74,16 @@ export default function ShoppingScreen() {
   // Lists from an earlier version may hold plan ingredients as separate rows; they're shown in
   // their store section unless the pantry has them or the list already does.
   const itemKeys = new Set(items.map((i) => i.key));
-  const foodExtras = extras.filter(
-    (e) => e.section && !pantryHas(pantry, e.name) && !itemKeys.has(shoppingKey(e.name)),
-  );
-  const ownExtras = extras.filter((e) => !e.section);
+  // Everything shows in one list by store section; things you type are sorted by their name.
+  const listExtras = extras
+    .filter((e) => !e.section || (!pantryHas(pantry, e.name) && !itemKeys.has(shoppingKey(e.name))))
+    .map((e) => ({ ...e, section: e.section ?? guessSection(e.name) }));
   // Food that's ticked goes into the pantry when you're done shopping.
   const tickedFood = [
     ...items.filter((i) => isChecked(i.key)).map((i) => i.name),
-    ...foodExtras.filter((e) => isChecked(extraKey(e.id))).map((e) => e.name),
+    ...listExtras
+      .filter((e) => e.section !== 'Other' && isChecked(extraKey(e.id)))
+      .map((e) => e.name),
   ];
   const tickedCount =
     items.filter((i) => isChecked(i.key)).length +
@@ -106,9 +108,9 @@ export default function ShoppingScreen() {
     // Just what to buy, without amounts.
     const left = [
       ...items.filter((i) => !isChecked(i.key)).map((i) => ({ name: i.name, section: i.section })),
-      ...[...foodExtras, ...ownExtras]
+      ...listExtras
         .filter((e) => !isChecked(extraKey(e.id)))
-        .map((e) => ({ name: e.name, section: e.section ?? 'Other' })),
+        .map((e) => ({ name: e.name, section: e.section })),
     ];
     if (!left.length) return setNote('Nothing left to buy.');
     try {
@@ -140,7 +142,20 @@ export default function ShoppingScreen() {
     </Pressable>
   );
 
-  const nothingPlanned = !queue.length && !foodExtras.length && !ownExtras.length;
+  const nothingPlanned = !queue.length && !listExtras.length;
+
+  // Empties the whole list: the recipes and plan meals it was made from, and typed items.
+  const clearList = async () => {
+    if (
+      !(await confirm('Clear the shopping list?', 'Everything on it will be removed.', 'Clear'))
+    ) {
+      return;
+    }
+    queue.forEach((r) => stopShopping(r.id));
+    extras.forEach((e) => removeExtra(e.id));
+    clearChecked();
+    clearSkipped();
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: c.background }]}>
@@ -164,37 +179,13 @@ export default function ShoppingScreen() {
           <Button label="Add" onPress={add} disabled={!text.trim()} />
         </View>
 
-        {queue.length && !Features.makeNextTab ? (
-          <View style={styles.forRecipes}>
-            <Text style={[styles.note, { color: c.textSecondary }]}>Shopping for:</Text>
-            <View style={styles.chips}>
-              {queue.map((r) => (
-                <Chip
-                  key={r.id}
-                  label={`${r.title}  ✕`}
-                  onPress={() => stopShopping(r.id)}
-                  accessibilityLabel={`Stop shopping for ${r.title}`}
-                />
-              ))}
-            </View>
-          </View>
-        ) : queue.length ? (
-          <Pressable onPress={() => router.navigate('/next')} accessibilityRole="link">
-            <Text style={[styles.note, { color: c.textSecondary }]}>
-              For {queue.length} recipe{queue.length === 1 ? '' : 's'} from Make next:{' '}
-              <Text style={{ color: c.accent }}>{queue.map((r) => r.title).join(', ')}</Text>
-              {pantry.length ? '. Things in your pantry are left out.' : '.'}
-            </Text>
-          </Pressable>
-        ) : null}
-
         {nothingPlanned ? (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: c.text }]}>Your list is empty</Text>
             <Text style={[styles.emptyText, { color: c.textSecondary }]}>
               {Features.mealPlan
-                ? 'Plan your meals and tap Review on the Plan tab, or tap “+ Shopping list” on a recipe. Everything it needs shows up here, minus what’s already in your pantry.'
-                : 'Tap “+ Shopping list” on a recipe and everything it needs shows up here, minus what’s already in your pantry.'}
+                ? 'Plan your meals and tap Review on the Plan tab, or tap + next to an ingredient on a recipe. What you need shows up here, minus what’s already in your pantry.'
+                : 'Tap + next to an ingredient on a recipe, or Add all. What you need shows up here, minus what’s already in your pantry.'}
             </Text>
             <Button
               label="Find something to cook"
@@ -212,7 +203,7 @@ export default function ShoppingScreen() {
 
         {STORE_SECTIONS.map((section) => {
           const sectionItems = items.filter((i) => i.section === section);
-          const sectionExtras = foodExtras.filter((e) => e.section === section);
+          const sectionExtras = listExtras.filter((e) => e.section === section);
           if (!sectionItems.length && !sectionExtras.length) return null;
           return (
             <View key={section} style={styles.section}>
@@ -241,21 +232,6 @@ export default function ShoppingScreen() {
           );
         })}
 
-        {ownExtras.length ? (
-          <View style={styles.section}>
-            <SectionTitle>Added by you</SectionTitle>
-            {ownExtras.map((e) => (
-              <ItemRow
-                key={e.id}
-                label={e.name}
-                checked={isChecked(extraKey(e.id))}
-                onToggle={() => toggleChecked(extraKey(e.id))}
-                onRemove={() => removeExtra(e.id)}
-              />
-            ))}
-          </View>
-        ) : null}
-
         {tickedCount ? (
           <View style={styles.section}>
             <Button
@@ -268,10 +244,15 @@ export default function ShoppingScreen() {
             />
             {tickedFood.length && tickedCount > tickedFood.length ? (
               <Text style={[styles.note, { color: c.textSecondary }]}>
-                Ticked items you added yourself are just removed.
+                Ticked things that aren’t food are just removed.
               </Text>
             ) : null}
           </View>
+        ) : null}
+        {!nothingPlanned ? (
+          <Pressable onPress={clearList} accessibilityRole="button" style={styles.clearList}>
+            <Text style={[styles.clearListText, { color: c.danger }]}>Clear list</Text>
+          </Pressable>
         ) : null}
       </ScrollView>
       <Toast message={note} onHide={() => setNote(undefined)} />
@@ -336,6 +317,12 @@ function ItemRow({
 }
 
 const styles = StyleSheet.create({
+  clearList: {
+    alignSelf: 'center',
+    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.four,
+  },
+  clearListText: { fontSize: 15, fontWeight: '600' },
   screen: { flex: 1 },
   forRecipes: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

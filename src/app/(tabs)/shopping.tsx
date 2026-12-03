@@ -25,7 +25,7 @@ import { buildShoppingList, shoppingKey, shoppingListText, shoppingRecipes } fro
 import { useKitchen } from '@/store/kitchen';
 import { usePlan } from '@/store/plan';
 import { useRecipes } from '@/store/recipes';
-import { useShopping } from '@/store/shopping';
+import { extraKey, useShopping } from '@/store/shopping';
 
 export default function ShoppingScreen() {
   const c = useTheme();
@@ -36,6 +36,8 @@ export default function ShoppingScreen() {
     addExtras,
     removeExtra,
     clearChecked,
+    isChecked,
+    toggleChecked,
     planned,
     removePlanned,
     skipped,
@@ -88,14 +90,15 @@ export default function ShoppingScreen() {
   type ListExtra = (typeof listExtras)[number];
 
   /**
-   * Ticking means you bought it: food goes straight into the pantry (which takes it off the
-   * list), anything else just comes off. The message offers Undo.
+   * Puts bought things away: food goes into the pantry (which takes it off the list), anything
+   * else just comes off. The message offers Undo.
    */
   const bought = (names: string[], removed: ListExtra[]) => {
     const food = [...names, ...removed.filter((e) => e.section !== 'Other').map((e) => e.name)];
     const fresh = newPantryItems(pantry, food.join('\n'));
     if (fresh.length) addToPantry(fresh.join('\n'));
     removed.forEach((e) => removeExtra(e.id));
+    clearChecked();
     const count = names.length + removed.length;
     const first = (names[0] ?? removed[0]?.name ?? '').replace(/^./, (ch) => ch.toUpperCase());
     const shown = fresh.length || count;
@@ -117,12 +120,26 @@ export default function ShoppingScreen() {
     });
   };
 
-  // Bought everything on the list.
-  const allToPantry = () =>
-    bought(
-      items.map((i) => i.name),
-      listExtras,
-    );
+  // Ticking puts an item in your cart; the button at the bottom puts the cart (or, with nothing
+  // ticked, everything) in the pantry.
+  const inCart = (key: string) => isChecked(key);
+  const cartItems = items.filter((i) => inCart(i.key));
+  const cartExtras = listExtras.filter((e) => inCart(extraKey(e.id)));
+  const cartCount = cartItems.length + cartExtras.length;
+  const total = items.length + listExtras.length;
+  const toBuy = total - cartCount;
+  const putAway = () =>
+    cartCount
+      ? bought(
+          cartItems.map((i) => i.name),
+          cartExtras,
+        )
+      : bought(
+          items.map((i) => i.name),
+          listExtras,
+        );
+  const putAwayLabel =
+    !cartCount || cartCount === total ? `Add all ${total} to pantry` : `Add ${cartCount} to pantry`;
 
   // Something already on the list isn't added a second time.
   const add = () => {
@@ -142,8 +159,10 @@ export default function ShoppingScreen() {
   const copyList = async () => {
     // Just what to buy, without amounts.
     const left = [
-      ...items.map((i) => ({ name: i.name, section: i.section })),
-      ...listExtras.map((e) => ({ name: e.name, section: e.section })),
+      ...items.filter((i) => !isChecked(i.key)).map((i) => ({ name: i.name, section: i.section })),
+      ...listExtras
+        .filter((e) => !isChecked(extraKey(e.id)))
+        .map((e) => ({ name: e.name, section: e.section })),
     ];
     if (!left.length) return setNote('Nothing left to buy.');
     try {
@@ -215,8 +234,9 @@ export default function ShoppingScreen() {
         {items.length || listExtras.length ? (
           <View style={styles.summary}>
             <Text style={[styles.summaryText, { color: c.textSecondary }]}>
-              {items.length + listExtras.length} item
-              {items.length + listExtras.length === 1 ? '' : 's'} to buy
+              {toBuy
+                ? `${toBuy} item${toBuy === 1 ? '' : 's'} to buy`
+                : 'Everything’s in your cart'}
             </Text>
             <Pressable onPress={clearList} hitSlop={8} accessibilityRole="button">
               <Text style={[styles.summaryText, styles.clearText, { color: c.accent }]}>
@@ -249,8 +269,10 @@ export default function ShoppingScreen() {
         ) : null}
 
         {STORE_SECTIONS.map((section) => {
-          const sectionItems = items.filter((i) => i.section === section);
-          const sectionExtras = listExtras.filter((e) => e.section === section);
+          const sectionItems = items.filter((i) => i.section === section && !inCart(i.key));
+          const sectionExtras = listExtras.filter(
+            (e) => e.section === section && !inCart(extraKey(e.id)),
+          );
           if (!sectionItems.length && !sectionExtras.length) return null;
           return (
             <View key={section} style={styles.section}>
@@ -260,7 +282,8 @@ export default function ShoppingScreen() {
                   key={item.key}
                   label={item.name}
                   detail={`for ${item.recipes.join(', ')}`}
-                  onBought={() => bought([item.name], [])}
+                  checked={false}
+                  onToggle={() => toggleChecked(item.key)}
                   onRemove={() => skipItem(item.key)}
                 />
               ))}
@@ -269,7 +292,8 @@ export default function ShoppingScreen() {
                   key={e.id}
                   label={e.name}
                   detail={e.recipes?.length ? `for ${e.recipes.join(', ')}` : undefined}
-                  onBought={() => bought([], [e])}
+                  checked={false}
+                  onToggle={() => toggleChecked(extraKey(e.id))}
                   onRemove={() => removeExtra(e.id)}
                 />
               ))}
@@ -277,9 +301,31 @@ export default function ShoppingScreen() {
           );
         })}
 
-        {items.length || listExtras.length ? (
+        {cartCount ? (
+          <View style={styles.section}>
+            <SectionTitle>In cart ({cartCount})</SectionTitle>
+            {cartItems.map((item) => (
+              <ItemRow
+                key={item.key}
+                label={item.name}
+                checked
+                onToggle={() => toggleChecked(item.key)}
+              />
+            ))}
+            {cartExtras.map((e) => (
+              <ItemRow
+                key={e.id}
+                label={e.name}
+                checked
+                onToggle={() => toggleChecked(extraKey(e.id))}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {total ? (
           <View style={styles.listActions}>
-            <Button label="Add all to pantry" onPress={allToPantry} />
+            <Button label={putAwayLabel} onPress={putAway} />
           </View>
         ) : null}
       </ScrollView>
@@ -291,21 +337,22 @@ export default function ShoppingScreen() {
 function ItemRow({
   label,
   detail,
-  onBought,
+  checked,
+  onToggle,
   onRemove,
 }: {
   label: string;
   detail?: string;
-  /** Ticking it: you bought it. */
-  onBought: () => void;
+  /** In your cart. */
+  checked: boolean;
+  onToggle: () => void;
   onRemove?: () => void;
 }) {
-  const checked = false;
   const c = useTheme();
   return (
     <View style={[styles.item, { borderBottomColor: c.border }]}>
       <Pressable
-        onPress={onBought}
+        onPress={onToggle}
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
         accessibilityLabel={label}

@@ -60,7 +60,14 @@ export function FilterBar({
           accessibilityRole="button"
           accessibilityLabel={active ? `All filters, ${active} on` : 'All filters'}
           style={({ pressed }) => [styles.iconWrap, { opacity: pressed ? 0.7 : 1 }]}>
-          <View style={[styles.iconButton, { backgroundColor: active ? c.text : c.chip }]}>
+          <View
+            style={[
+              styles.iconButton,
+              {
+                backgroundColor: active ? c.text : c.card,
+                borderColor: active ? c.text : c.border,
+              },
+            ]}>
             <Ionicons name="options-outline" size={20} color={active ? c.background : c.text} />
           </View>
           {active ? (
@@ -177,7 +184,14 @@ function Pill({
   const c = useTheme();
   const color = selected ? c.accentText : c.text;
   return (
-    <View style={[styles.pill, { backgroundColor: selected ? c.accent : c.chip }]}>
+    <View
+      style={[
+        styles.pill,
+        {
+          backgroundColor: selected ? c.accent : c.card,
+          borderColor: selected ? c.accent : c.border,
+        },
+      ]}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -311,6 +325,7 @@ const styles = StyleSheet.create({
     width: PILL_HEIGHT,
     height: PILL_HEIGHT,
     borderRadius: PILL_HEIGHT / 2,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -330,6 +345,7 @@ const styles = StyleSheet.create({
   pill: {
     height: PILL_HEIGHT,
     borderRadius: PILL_HEIGHT / 2,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     maxWidth: 220,

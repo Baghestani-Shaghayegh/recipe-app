@@ -340,16 +340,11 @@ export default function RecipeDetailScreen() {
                               ? `${text}: on the shopping list`
                               : `Add ${text} to the shopping list`
                         }
-                        style={[
-                          styles.tileButton,
-                          have || listed
-                            ? { backgroundColor: c.accent, borderColor: c.accent }
-                            : { backgroundColor: c.background, borderColor: c.border },
-                        ]}>
+                        style={styles.tileButton}>
                         <Ionicons
-                          name={have ? 'checkmark' : listed ? 'cart' : 'add'}
-                          size={13}
-                          color={have || listed ? c.accentText : c.text}
+                          name={have ? 'checkmark' : listed ? 'cart-outline' : 'add'}
+                          size={20}
+                          color={have || listed ? c.accent : c.text}
                         />
                       </Pressable>
                     </View>
@@ -556,12 +551,10 @@ const styles = StyleSheet.create({
   tileEmoji: { fontSize: 44 },
   tileButton: {
     position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
+    top: 4,
+    right: 4,
+    width: 26,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },

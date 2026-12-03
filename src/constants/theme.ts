@@ -2,14 +2,15 @@ import { Platform, useColorScheme } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#1F1A17',
-    textSecondary: '#6B625C',
-    background: '#FBF8F5',
+    // Warm cream and soft orange, after docs/design/reference-cookly.webp.
+    text: '#2A2420',
+    textSecondary: '#7D726A',
+    background: '#F8F4EF',
     card: '#FFFFFF',
-    border: '#E7E0D9',
-    accent: '#C2410C',
+    border: '#ECE3DA',
+    accent: '#D9661C',
     accentText: '#FFFFFF',
-    chip: '#F1EBE5',
+    chip: '#F2EAE1',
     danger: '#B91C1C',
     dangerSoft: '#FDECEC',
   },
@@ -19,7 +20,7 @@ export const Colors = {
     background: '#151210',
     card: '#211D1A',
     border: '#3A332E',
-    accent: '#FB923C',
+    accent: '#F2913F',
     accentText: '#1F1A17',
     chip: '#2C2622',
     danger: '#F87171',

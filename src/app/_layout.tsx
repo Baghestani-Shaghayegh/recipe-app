@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Colors, SerifFont } from '@/constants/theme';
 import { AccountProvider } from '@/store/account';
 import { FeedProvider } from '@/store/feed';
 import { KitchenProvider } from '@/store/kitchen';
@@ -38,7 +38,12 @@ export default function RootLayout() {
                     screenOptions={{
                       headerShadowVisible: false,
                       headerTintColor: c.accent,
-                      headerTitleStyle: { color: c.text },
+                      headerTitleStyle: {
+                        color: c.text,
+                        fontFamily: SerifFont,
+                        fontSize: 20,
+                        fontWeight: '500',
+                      },
                     }}>
                     <Stack.Screen
                       name="(tabs)"

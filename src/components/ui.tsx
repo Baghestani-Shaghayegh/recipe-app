@@ -31,7 +31,11 @@ export function Chip({
       accessibilityState={{ selected }}
       style={({ pressed }) => [
         styles.chip,
-        { backgroundColor: selected ? c.accent : c.chip, opacity: pressed ? 0.7 : 1 },
+        {
+          backgroundColor: selected ? c.accent : c.card,
+          borderColor: selected ? c.accent : c.border,
+          opacity: pressed ? 0.7 : 1,
+        },
       ]}>
       <Text style={[styles.chipText, { color: selected ? c.accentText : c.text }]}>{label}</Text>
     </Pressable>
@@ -50,7 +54,7 @@ export function Button({
   disabled?: boolean;
 }) {
   const c = useTheme();
-  const bg = variant === 'primary' ? c.accent : 'transparent';
+  const bg = variant === 'primary' ? c.accent : c.card;
   const fg = variant === 'primary' ? c.accentText : variant === 'danger' ? c.danger : c.text;
   return (
     <Pressable
@@ -150,16 +154,18 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', borderRadius: 12, padding: 3 },
   segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10 },
   segmentText: { fontSize: 15, fontWeight: '600' },
+  // Outlined pills, like the buttons in the design reference.
   chip: {
     paddingVertical: 6,
     paddingHorizontal: Spacing.three,
     borderRadius: 999,
+    borderWidth: 1,
   },
   chipText: { fontSize: 14, fontWeight: '500' },
   button: {
-    paddingVertical: Spacing.three,
+    paddingVertical: 14,
     paddingHorizontal: Spacing.four,
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
   },
@@ -169,7 +175,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13 },
   input: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 14,
     paddingHorizontal: Spacing.three,
     paddingVertical: 10,
     fontSize: 16,

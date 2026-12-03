@@ -3,7 +3,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { Platform, type ColorValue } from 'react-native';
 
 import { Features } from '@/constants/features';
-import { useTheme } from '@/constants/theme';
+import { SerifFont, useTheme } from '@/constants/theme';
 import { useKitchen } from '@/store/kitchen';
 import { useRecipes } from '@/store/recipes';
 
@@ -27,7 +27,7 @@ export default function TabLayout() {
       screenOptions={{
         headerShadowVisible: false,
         headerTintColor: c.accent,
-        headerTitleStyle: { color: c.text },
+        headerTitleStyle: { color: c.text, fontFamily: SerifFont, fontSize: 20, fontWeight: '500' },
         tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.textSecondary,
         tabBarStyle: {

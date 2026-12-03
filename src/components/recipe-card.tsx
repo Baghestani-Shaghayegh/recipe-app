@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,19 +9,17 @@ import { type Recipe } from '@/lib/recipe';
  * A recipe tile: a square photo with the name under it. Tapping it opens the recipe.
  * The name is cut to two lines so long names never push the tile out of shape.
  * `children` adds extra lines under the name (e.g. "2 ingredients missing");
- * `actions` sits underneath, for buttons; `badge` is a small + / ✓ square on the photo's corner.
+ * `actions` sits underneath, for buttons.
  * Tiles fill their parent's width; put them in a `RecipeGrid` (or a 2-column list).
  */
 export function RecipeCard({
   recipe,
   children,
   actions,
-  badge,
 }: {
   recipe: Recipe;
   children?: React.ReactNode;
   actions?: React.ReactNode;
-  badge?: { on: boolean; label: string; onPress: () => void };
 }) {
   const c = useTheme();
   return (
@@ -49,24 +46,6 @@ export function RecipeCard({
         {children}
       </Pressable>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
-      {badge ? (
-        <Pressable
-          onPress={badge.onPress}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={badge.label}
-          accessibilityState={{ checked: badge.on }}
-          style={({ pressed }) => [
-            styles.badge,
-            { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-          ]}>
-          <Ionicons
-            name={badge.on ? 'checkmark' : 'add'}
-            size={19}
-            color={badge.on ? c.accent : c.text}
-          />
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -120,18 +99,6 @@ export function CardAction({
 export const GRID_GAP = Spacing.three;
 
 const styles = StyleSheet.create({
-  // Same white rounded square as the ingredient tiles, over the photo's top corner.
-  badge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
-  },
   card: { flex: 1, minWidth: 0 },
   body: { gap: Spacing.two },
   photo: { width: '100%', aspectRatio: 1, borderRadius: 14, overflow: 'hidden' },

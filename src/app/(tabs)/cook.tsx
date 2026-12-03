@@ -160,29 +160,14 @@ function Suggestions({ onOpenPantry }: { onOpenPantry: () => void }) {
 
 function MatchCard({ match }: { match: RecipeMatch }) {
   const c = useTheme();
-  const { isInMakeNext, toggleMakeNext } = useKitchen();
-  const inList = isInMakeNext(match.recipe.id);
   const total = match.have.length + match.missing.length;
   const missing = match.missing.length > 0;
 
   return (
     <RecipeCard
       recipe={match.recipe}
-      // Missing something: + puts it on the shopping list, ✓ when it's there.
-      badge={
-        missing || Features.makeNextTab
-          ? {
-              on: inList,
-              label: inList
-                ? `${match.recipe.title}: on the shopping list`
-                : `Add what's missing for ${match.recipe.title} to the shopping list`,
-              onPress: () => toggleMakeNext(match.recipe.id),
-            }
-          : undefined
-      }
       actions={
-        missing || Features.makeNextTab ? undefined : Features.cookingMode &&
-          match.recipe.steps.length ? (
+        !missing && Features.cookingMode && match.recipe.steps.length ? (
           <CardAction
             label="Start cooking"
             emphasis

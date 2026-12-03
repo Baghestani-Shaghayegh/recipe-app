@@ -579,7 +579,13 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 17, fontWeight: '600' },
   // The tiles run to the screen edges so they scroll under them.
   tilesScroller: { marginHorizontal: -Spacing.four },
-  tiles: { gap: Spacing.three, paddingHorizontal: Spacing.four, paddingTop: Spacing.one },
+  // Room above and to the right so the corner buttons aren't cut off.
+  tiles: {
+    gap: Spacing.three + 4,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingRight: Spacing.four + 8,
+  },
   tile: { width: 92, gap: 4 },
   tilePicture: {
     width: 92,
@@ -592,8 +598,9 @@ const styles = StyleSheet.create({
   // A small white rounded square in the corner, like the design reference.
   tileButton: {
     position: 'absolute',
-    top: 6,
-    right: 6,
+    // Sticks out past the tile's top-right corner.
+    top: -7,
+    right: -7,
     width: 24,
     height: 24,
     borderRadius: 7,

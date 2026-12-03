@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AddBox } from '@/components/add-box';
 import { Button, Chip } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
@@ -36,23 +37,16 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
       <Text style={[styles.intro, { color: c.textSecondary }]}>
         Add what you have at home. Salt, pepper, oil and water are always counted as there.
       </Text>
-      <View style={styles.addRow}>
-        <TextInput
-          value={text}
-          onChangeText={(t) => {
-            setText(t);
-            setMessage(undefined);
-          }}
-          onSubmitEditing={add}
-          submitBehavior="submit"
-          returnKeyType="done"
-          placeholder="eggs, milk, rice…"
-          placeholderTextColor={c.textSecondary}
-          autoCapitalize="none"
-          style={[styles.input, { color: c.text, backgroundColor: c.card, borderColor: c.border }]}
-        />
-        <Button label="Add" onPress={add} disabled={!text.trim()} />
-      </View>
+      <AddBox
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setMessage(undefined);
+        }}
+        onSubmit={add}
+        placeholder="Add to pantry, e.g. eggs, rice"
+        label="Add to pantry"
+      />
       {message ? <Text style={[styles.message, { color: c.textSecondary }]}>{message}</Text> : null}
     </View>
   );

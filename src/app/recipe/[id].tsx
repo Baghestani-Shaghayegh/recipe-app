@@ -28,7 +28,6 @@ import { dayName, MEAL_LABELS } from '@/lib/plan';
 import { recipeToText, sharedPayload } from '@/lib/share';
 import { findSubstitutions } from '@/lib/substitutions';
 import { deleteRecipePhoto } from '@/lib/photos';
-import { ingredientEmoji } from '@/lib/ingredient-emoji';
 import { servingNutrition } from '@/lib/nutrition';
 import { difficultyOf, formatMinutes, MAX_RATING, nextRating, totalMinutes } from '@/lib/recipe';
 import { MAX_SERVINGS, MIN_SERVINGS, scaleFactor, scaleIngredientText } from '@/lib/scale';
@@ -343,11 +342,7 @@ export default function RecipeDetailScreen() {
                 ))}
               </View>
             ) : null}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.tilesScroller}
-              contentContainerStyle={styles.tiles}>
+            <View style={[styles.ingList, { backgroundColor: c.card, borderColor: c.border }]}>
               {recipe.ingredients.map((ing, i) => {
                 const text = scaleIngredientText(ing, factor, units);
                 // Matched by name, so it stays ticked when the servings change.
@@ -356,62 +351,57 @@ export default function RecipeDetailScreen() {
                   const n = e.name.toLowerCase();
                   return n === text.toLowerCase() || n === name || n.endsWith(` ${name}`);
                 });
-                const status = ingredientStatus(ing.name);
-                const have = status === 'have';
+                const have = ingredientStatus(ing.name) === 'have';
                 // Missing items go to the shopping list one by one, or all at once with Add all.
                 const listed = !have && (inMakeNext || !!extra);
-                const amount =
-                  ing.name && text.toLowerCase().endsWith(ing.name.toLowerCase())
-                    ? text.slice(0, text.length - ing.name.length).trim()
-                    : '';
                 return (
-                  <View key={i} style={styles.tile}>
-                    <View style={[styles.tilePicture, { backgroundColor: c.chip }]}>
-                      <Text style={styles.tileEmoji}>{ingredientEmoji(ing.name || text)}</Text>
-                      <Pressable
-                        onPress={() => (extra ? removeExtra(extra.id) : addExtras(text))}
-                        disabled={have || inMakeNext}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          have
-                            ? `${text}: in your pantry`
-                            : listed
-                              ? `${text}: on the shopping list`
-                              : `Add ${text} to the shopping list`
-                        }
-                        style={[styles.tileButton, { backgroundColor: c.card }]}>
-                        <Ionicons
-                          name={have ? 'checkmark' : listed ? 'cart-outline' : 'add'}
-                          size={17}
-                          color={have || listed ? c.accent : c.text}
-                        />
-                      </Pressable>
+                  <View
+                    key={i}
+                    style={[
+                      styles.ingRow,
+                      i > 0 && {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: c.border,
+                      },
+                    ]}>
+                    <View style={styles.flex}>
+                      <Text style={[styles.body, { color: c.text }]}>{text}</Text>
+                      {listed ? (
+                        <Text style={[styles.ingNote, { color: c.accent }]}>On shopping list</Text>
+                      ) : null}
+                      {Features.substitutions && !have && findSubstitutions(ing.name) ? (
+                        <Text style={[styles.swap, { color: c.textSecondary }]}>
+                          No {ing.name.split(',')[0]}? Try:{' '}
+                          {findSubstitutions(ing.name)!.join('; ')}
+                        </Text>
+                      ) : null}
                     </View>
-                    <Text style={[styles.tileName, { color: c.text }]} numberOfLines={2}>
-                      {(ing.name || text).replace(/^./, (ch) => ch.toUpperCase())}
-                    </Text>
-                    {amount ? (
-                      <Text
-                        style={[styles.tileAmount, { color: c.textSecondary }]}
-                        numberOfLines={1}>
-                        {amount}
-                      </Text>
-                    ) : null}
-                    {listed ? (
-                      <Text style={[styles.tileAmount, { color: c.accent }]} numberOfLines={1}>
-                        On list
-                      </Text>
-                    ) : null}
-                    {Features.substitutions && !have && findSubstitutions(ing.name) ? (
-                      <Text style={[styles.swap, { color: c.textSecondary }]} numberOfLines={3}>
-                        Try: {findSubstitutions(ing.name)!.join('; ')}
-                      </Text>
-                    ) : null}
+                    <Pressable
+                      onPress={() => (extra ? removeExtra(extra.id) : addExtras(text))}
+                      disabled={have || inMakeNext}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        have
+                          ? `${text}: in your pantry`
+                          : listed
+                            ? `${text}: on the shopping list`
+                            : `Add ${text} to the shopping list`
+                      }
+                      style={[
+                        styles.ingButton,
+                        { backgroundColor: c.background, borderColor: c.border },
+                      ]}>
+                      <Ionicons
+                        name={have ? 'checkmark' : listed ? 'cart-outline' : 'add'}
+                        size={17}
+                        color={have || listed ? c.accent : c.text}
+                      />
+                    </Pressable>
                   </View>
                 );
               })}
-            </ScrollView>
+            </View>
           </View>
         ) : null}
 
@@ -518,6 +508,21 @@ export default function RecipeDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  ingList: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    paddingHorizontal: Spacing.three,
+  },
+  ingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 12 },
+  ingNote: { fontSize: 13, marginTop: 2 },
+  ingButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1 },
   bottomBar: {
@@ -577,39 +582,6 @@ const styles = StyleSheet.create({
   stat: { flexShrink: 1, gap: 4 },
   statLabel: { fontSize: 13 },
   statValue: { fontSize: 17, fontWeight: '600' },
-  // The tiles run to the screen edges so they scroll under them.
-  tilesScroller: { marginHorizontal: -Spacing.four },
-  // Room above and to the right so the corner buttons aren't cut off.
-  tiles: {
-    gap: Spacing.three + 4,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    paddingRight: Spacing.four + 8,
-  },
-  tile: { width: 92, gap: 4 },
-  tilePicture: {
-    width: 92,
-    height: 92,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tileEmoji: { fontSize: 44 },
-  // A small white rounded square in the corner, like the design reference.
-  tileButton: {
-    position: 'absolute',
-    // Sticks out past the tile's top-right corner.
-    top: -7,
-    right: -7,
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
-  },
-  tileName: { fontSize: 14, fontWeight: '600', lineHeight: 18 },
-  tileAmount: { fontSize: 13 },
   block: { gap: Spacing.two },
   title: { fontFamily: SerifFont, fontSize: 30, fontWeight: '500', lineHeight: 38 },
   meta: { fontSize: 15 },

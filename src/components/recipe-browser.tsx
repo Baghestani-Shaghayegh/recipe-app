@@ -247,14 +247,16 @@ export function RecipeBrowser({ pick }: { pick?: RecipePick }) {
   );
 }
 
-/** Under a card in Match my pantry: "✓ Ready to cook" or "Missing: bread, eggs". */
+/** Under a card in Match my pantry: "✓ Ready to cook" or "2 ingredients missing". */
 function PantryLine({ missing }: { missing: string[] }) {
   const c = useTheme();
   return (
     <Text
       style={[styles.pantryLine, { color: missing.length ? c.danger : c.accent }]}
       numberOfLines={2}>
-      {missing.length ? `Missing: ${missing.join(', ')}` : '✓ Ready to cook'}
+      {missing.length
+        ? `${missing.length} ingredient${missing.length === 1 ? '' : 's'} missing`
+        : '✓ Ready to cook'}
     </Text>
   );
 }

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Toast, type ToastMessage } from '@/components/toast';
@@ -31,6 +31,9 @@ export default function ShoppingScreen() {
     clearChecked,
     planned,
     removePlanned,
+    skipped,
+    skipItem,
+    clearSkipped,
   } = useShopping();
   const { unmarkShopped } = usePlan();
   const [text, setText] = useState('');
@@ -48,7 +51,16 @@ export default function ShoppingScreen() {
       ),
     [recipes, makeNext, planned],
   );
-  const items = useMemo(() => buildShoppingList(sources, pantry), [sources, pantry]);
+  // Items taken off with ✕ stay off until shopping is done.
+  const items = useMemo(
+    () => buildShoppingList(sources, pantry).filter((i) => !skipped.includes(i.key)),
+    [sources, pantry, skipped],
+  );
+  // Items taken off with ✕ stay off while their meals are on the list; once nothing is left to
+  // shop for, they're forgotten so a later plan lists them again.
+  useEffect(() => {
+    if (!sources.length && skipped.length) clearSkipped();
+  }, [sources.length, skipped.length, clearSkipped]);
   // Each recipe once, for the "Shopping for" chips.
   const queue = [...new Map(sources.map((r) => [r.id, r])).values()];
   const stopShopping = (recipeId: string) => {
@@ -194,7 +206,7 @@ export default function ShoppingScreen() {
 
         {queue.length && !items.length ? (
           <Text style={[styles.emptyText, { color: c.textSecondary }]}>
-            You already have everything for these recipes.
+            Nothing left to buy for these recipes.
           </Text>
         ) : null}
 
@@ -212,6 +224,7 @@ export default function ShoppingScreen() {
                   detail={`for ${item.recipes.join(', ')}`}
                   checked={isChecked(item.key)}
                   onToggle={() => toggleChecked(item.key)}
+                  onRemove={() => skipItem(item.key)}
                 />
               ))}
               {sectionExtras.map((e) => (

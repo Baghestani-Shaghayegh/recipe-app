@@ -32,6 +32,11 @@ type ShoppingContextValue = {
   addPlanned: (meals: PlannedShop[]) => void;
   /** Takes a recipe from the plan off the list. */
   removePlanned: (recipeId: string) => void;
+  /** Keys of recipe and plan items taken off the list with ✕. */
+  skipped: string[];
+  skipItem: (key: string) => void;
+  /** Brings ✕'d items back (once nothing on the list needs them any more). */
+  clearSkipped: () => void;
   /** Forgets the ticks and removes ticked extras (after shopping). */
   clearChecked: () => void;
 };
@@ -53,6 +58,19 @@ export function ShoppingProvider({ children }: { children: React.ReactNode }) {
   const [planned, setPlanned, plannedLoaded] = usePersistedState<PlannedShop[]>(
     'shoppingPlanned.v1',
     () => [],
+  );
+
+  const [skipped, setSkipped, skippedLoaded] = usePersistedState<string[]>(
+    'shoppingSkipped.v1',
+    () => [],
+  );
+
+  const skipItem = useCallback(
+    (key: string) => {
+      setSkipped((prev) => (prev.includes(key) ? prev : [...prev, key]));
+      setChecked((prev) => prev.filter((k) => k !== key));
+    },
+    [setSkipped, setChecked],
   );
 
   const isChecked = useCallback((key: string) => checked.includes(key), [checked]);
@@ -104,9 +122,11 @@ export function ShoppingProvider({ children }: { children: React.ReactNode }) {
     setChecked([]);
   }, [checked, setExtras, setChecked]);
 
+  const clearSkipped = useCallback(() => setSkipped([]), [setSkipped]);
+
   const value = useMemo(
     () => ({
-      loaded: checkedLoaded && extrasLoaded && plannedLoaded,
+      loaded: checkedLoaded && extrasLoaded && plannedLoaded && skippedLoaded,
       checked,
       isChecked,
       toggleChecked,
@@ -116,12 +136,19 @@ export function ShoppingProvider({ children }: { children: React.ReactNode }) {
       planned,
       addPlanned,
       removePlanned,
+      skipped,
+      skipItem,
+      clearSkipped,
       clearChecked,
     }),
     [
       checkedLoaded,
       extrasLoaded,
       plannedLoaded,
+      skippedLoaded,
+      skipped,
+      skipItem,
+      clearSkipped,
       checked,
       isChecked,
       toggleChecked,

@@ -236,7 +236,7 @@ export default function ShoppingScreen() {
             <Text style={[styles.summaryText, { color: c.textSecondary }]}>
               {toBuy
                 ? `${toBuy} item${toBuy === 1 ? '' : 's'} to buy`
-                : 'Everything’s in your cart'}
+                : 'Everything’s ticked'}
             </Text>
             <Pressable onPress={clearList} hitSlop={8} accessibilityRole="button">
               <Text style={[styles.summaryText, styles.clearText, { color: c.accent }]}>
@@ -269,10 +269,8 @@ export default function ShoppingScreen() {
         ) : null}
 
         {STORE_SECTIONS.map((section) => {
-          const sectionItems = items.filter((i) => i.section === section && !inCart(i.key));
-          const sectionExtras = listExtras.filter(
-            (e) => e.section === section && !inCart(extraKey(e.id)),
-          );
+          const sectionItems = items.filter((i) => i.section === section);
+          const sectionExtras = listExtras.filter((e) => e.section === section);
           if (!sectionItems.length && !sectionExtras.length) return null;
           return (
             <View key={section} style={styles.section}>
@@ -282,7 +280,7 @@ export default function ShoppingScreen() {
                   key={item.key}
                   label={item.name}
                   detail={`for ${item.recipes.join(', ')}`}
-                  checked={false}
+                  checked={inCart(item.key)}
                   onToggle={() => toggleChecked(item.key)}
                   onRemove={() => skipItem(item.key)}
                 />
@@ -292,7 +290,7 @@ export default function ShoppingScreen() {
                   key={e.id}
                   label={e.name}
                   detail={e.recipes?.length ? `for ${e.recipes.join(', ')}` : undefined}
-                  checked={false}
+                  checked={inCart(extraKey(e.id))}
                   onToggle={() => toggleChecked(extraKey(e.id))}
                   onRemove={() => removeExtra(e.id)}
                 />
@@ -300,28 +298,6 @@ export default function ShoppingScreen() {
             </View>
           );
         })}
-
-        {cartCount ? (
-          <View style={styles.section}>
-            <SectionTitle>In cart ({cartCount})</SectionTitle>
-            {cartItems.map((item) => (
-              <ItemRow
-                key={item.key}
-                label={item.name}
-                checked
-                onToggle={() => toggleChecked(item.key)}
-              />
-            ))}
-            {cartExtras.map((e) => (
-              <ItemRow
-                key={e.id}
-                label={e.name}
-                checked
-                onToggle={() => toggleChecked(extraKey(e.id))}
-              />
-            ))}
-          </View>
-        ) : null}
 
         {total ? (
           <View style={styles.listActions}>

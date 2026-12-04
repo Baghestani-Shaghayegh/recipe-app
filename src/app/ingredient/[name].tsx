@@ -65,7 +65,7 @@ export default function IngredientScreen() {
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Add to shopping list">
-        <Ionicons name="bag-add-outline" size={23} color={c.text} />
+        <Ionicons name="cart-outline" size={23} color={c.text} />
       </Pressable>
       <Pressable
         onPress={onDelete}

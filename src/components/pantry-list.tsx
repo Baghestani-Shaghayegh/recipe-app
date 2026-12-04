@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AddBox } from '@/components/add-box';
-import { Button, Chip } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { STORAGE_LABELS, STORAGES, type PantryStorage } from '@/lib/pantry-storage';
 import { useKitchen } from '@/store/kitchen';
@@ -11,7 +11,7 @@ import { useKitchen } from '@/store/kitchen';
 type Filter = 'all' | PantryStorage;
 
 /** "Added today", "1 day in", "11 days in". */
-function daysIn(added: number | undefined, now = Date.now()): string | undefined {
+function daysIn(added: number | undefined, now: number): string | undefined {
   if (added === undefined) return undefined;
   const days = Math.floor((now - added) / 86_400_000);
   return days <= 0 ? 'Added today' : `${days} day${days === 1 ? '' : 's'} in`;
@@ -19,22 +19,14 @@ function daysIn(added: number | undefined, now = Date.now()): string | undefined
 
 /**
  * The pantry: what you have at home, by where it's kept (fridge, freezer, dry pantry), with
- * how much there is and how long it's been there. Tap an item to change its amount or place.
+ * how much there is and how long it's been there. Tapping an item opens it.
  * `onSeeRecipes` shows a "What can I make" button at the top.
  */
 export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
   const c = useTheme();
-  const {
-    pantry,
-    addToPantry,
-    removeFromPantry,
-    storageOf,
-    setStorage,
-    pantryInfo,
-    setPantryAmount,
-  } = useKitchen();
+  const { pantry, addToPantry, storageOf, pantryInfo } = useKitchen();
   const [filter, setFilter] = useState<Filter>('all');
-  const [editing, setEditing] = useState<string>();
+  const [now] = useState(() => Date.now());
   const [text, setText] = useState('');
   const [message, setMessage] = useState<string>();
 
@@ -110,15 +102,17 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
         ListHeaderComponent={header}
         renderItem={({ item }) => {
           const info = pantryInfo[item];
-          const since = daysIn(info?.added);
+          const since = daysIn(info?.added, now);
           const where = storageOf(item);
           return (
             <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
               <Pressable
-                onPress={() => setEditing(editing === item ? undefined : item)}
+                onPress={() =>
+                  router.push({ pathname: '/ingredient/[name]', params: { name: item } })
+                }
                 accessibilityRole="button"
                 accessibilityLabel={`${item}${info?.amount ? `, ${info.amount}` : ''}, ${STORAGE_LABELS[where]}`}
-                accessibilityHint="Change the amount or where it's kept"
+                accessibilityHint="Opens it, with recipes that use it"
                 style={styles.row}>
                 <View style={styles.flex}>
                   <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
@@ -137,42 +131,6 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
                   </Text>
                 </View>
               </Pressable>
-              {editing === item ? (
-                <View style={[styles.editor, { borderTopColor: c.border }]}>
-                  <TextInput
-                    defaultValue={info?.amount ?? ''}
-                    onEndEditing={(e) => setPantryAmount(item, e.nativeEvent.text)}
-                    onSubmitEditing={(e) => setPantryAmount(item, e.nativeEvent.text)}
-                    placeholder="Amount, e.g. 2 kg"
-                    placeholderTextColor={c.textSecondary}
-                    accessibilityLabel={`Amount of ${item}`}
-                    style={[
-                      styles.amountInput,
-                      { color: c.text, borderColor: c.border, backgroundColor: c.background },
-                    ]}
-                  />
-                  <View style={styles.chips}>
-                    {STORAGES.map((s) => (
-                      <Chip
-                        key={s.id}
-                        label={s.label}
-                        selected={where === s.id}
-                        onPress={() => setStorage(item, s.id)}
-                      />
-                    ))}
-                  </View>
-                  <Pressable
-                    onPress={() => {
-                      setEditing(undefined);
-                      removeFromPantry(item);
-                    }}
-                    accessibilityRole="button"
-                    style={styles.remove}>
-                    <Ionicons name="trash-outline" size={16} color={c.danger} />
-                    <Text style={[styles.removeText, { color: c.danger }]}>Remove from pantry</Text>
-                  </Pressable>
-                </View>
-              ) : null}
             </View>
           );
         }}

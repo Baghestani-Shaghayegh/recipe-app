@@ -16,7 +16,7 @@ import { useShopping } from '@/store/shopping';
 
 const capitalize = (s: string) => s.replace(/^./, (ch) => ch.toUpperCase());
 
-/** One pantry item: where it's kept, how long it's been there, and recipes that use it. */
+/** One pantry item: where it's kept, how much there is, and recipes that use it. */
 export default function IngredientScreen() {
   const c = useTheme();
   const { name: item = '' } = useLocalSearchParams<{ name: string }>();
@@ -29,9 +29,6 @@ export default function IngredientScreen() {
   const [draft, setDraft] = useState('');
 
   const info = pantryInfo[item];
-  // The time when the page opened, so the screen draws the same way every time.
-  const [now] = useState(() => Date.now());
-  const days = info ? Math.floor((now - info.added) / 86_400_000) : undefined;
 
   // Recipes that use it, the ones you have the most for first.
   const matches = useMemo(() => {
@@ -113,16 +110,6 @@ export default function IngredientScreen() {
             </Text>
           </Text>
           <View style={styles.stats}>
-            <View style={[styles.stat, { borderLeftColor: c.border }]}>
-              <Text style={[styles.statLabel, { color: c.textSecondary }]}>In the pantry</Text>
-              <Text style={[styles.statValue, { color: c.text }]}>
-                {days === undefined
-                  ? '—'
-                  : days <= 0
-                    ? 'Today'
-                    : `${days} day${days === 1 ? '' : 's'}`}
-              </Text>
-            </View>
             <View style={[styles.stat, { borderLeftColor: c.border }]}>
               <Text style={[styles.statLabel, { color: c.textSecondary }]}>Amount</Text>
               <Text style={[styles.statValue, { color: c.text }]}>{info?.amount ?? '—'}</Text>

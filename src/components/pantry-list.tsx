@@ -10,23 +10,15 @@ import { useKitchen } from '@/store/kitchen';
 
 type Filter = 'all' | PantryStorage;
 
-/** "Added today", "1 day in", "11 days in". */
-function daysIn(added: number | undefined, now: number): string | undefined {
-  if (added === undefined) return undefined;
-  const days = Math.floor((now - added) / 86_400_000);
-  return days <= 0 ? 'Added today' : `${days} day${days === 1 ? '' : 's'} in`;
-}
-
 /**
  * The pantry: what you have at home, by where it's kept (fridge, freezer, dry pantry), with
- * how much there is and how long it's been there. Tapping an item opens it.
+ * how much there is. Tapping an item opens it.
  * `onSeeRecipes` shows a "What can I make" button at the top.
  */
 export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
   const c = useTheme();
   const { pantry, addToPantry, storageOf, pantryInfo } = useKitchen();
   const [filter, setFilter] = useState<Filter>('all');
-  const [now] = useState(() => Date.now());
   const [text, setText] = useState('');
   const [message, setMessage] = useState<string>();
 
@@ -102,7 +94,6 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
         ListHeaderComponent={header}
         renderItem={({ item }) => {
           const info = pantryInfo[item];
-          const since = daysIn(info?.added, now);
           const where = storageOf(item);
           return (
             <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
@@ -118,9 +109,6 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
                   <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
                     {item}
                   </Text>
-                  {since ? (
-                    <Text style={[styles.small, { color: c.textSecondary }]}>{since}</Text>
-                  ) : null}
                 </View>
                 <View style={styles.right}>
                   {info?.amount ? (

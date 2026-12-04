@@ -37,7 +37,7 @@ export const Features = {
   /** "You might like" suggestions. */
   suggestions: false,
   /** Best-before dates in the pantry and the "Use it up" list. */
-  expiryDates: true,
+  expiryDates: false,
   /** Fiber, sugar and sodium under the nutrition box. */
   extraNutrients: false,
   /** Backup / restore screen. */

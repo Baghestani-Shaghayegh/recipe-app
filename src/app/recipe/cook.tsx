@@ -13,7 +13,9 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/ui';
+import { UsedUpSheet } from '@/components/used-up-sheet';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
+import { isStaple, pantryHas } from '@/lib/pantry';
 import { scaleFactor, scaleIngredientText } from '@/lib/scale';
 import { findTimers, formatClock } from '@/lib/timers';
 import { convertTemperatures, type UnitSystem } from '@/lib/units';
@@ -26,7 +28,7 @@ let nextTimerId = 1;
 
 /**
  * One step at a time, big text, screen stays on, timers for times mentioned in the steps.
- * Done offers to mark the recipe as cooked.
+ * Done offers to mark the recipe as cooked, then asks what ran low or ran out.
  */
 export default function CookScreen() {
   const c = useTheme();
@@ -38,7 +40,8 @@ export default function CookScreen() {
   }>();
   const system: UnitSystem = units === 'metric' || units === 'us' ? units : 'original';
   const { recipes } = useRecipes();
-  const { markCooked } = useKitchen();
+  const { markCooked, pantry } = useKitchen();
+  const [askUsed, setAskUsed] = useState(false);
   const recipe = recipes.find((r) => r.id === id);
   const [step, setStep] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
@@ -84,9 +87,15 @@ export default function CookScreen() {
   };
   const stopTimer = (timerId: number) => setTimers((prev) => prev.filter((t) => t.id !== timerId));
 
+  // Pantry items this recipe used, for "Used anything up?" after cooking.
+  const used = pantry.filter((p) =>
+    recipe.ingredients.some((ing) => !isStaple(ing.name) && pantryHas([p], ing.name)),
+  );
+
   const leave = (cooked: boolean) => {
     if (cooked) markCooked(recipe.id);
-    router.back();
+    if (cooked && used.length) setAskUsed(true);
+    else router.back();
   };
 
   // Done asks whether to mark the recipe as cooked. Timers only run on this screen, so it also
@@ -108,6 +117,7 @@ export default function CookScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.background }]}>
+      <UsedUpSheet visible={askUsed} items={used} onDone={() => router.back()} />
       <Stack.Screen options={{ title: recipe.title }} />
       <ScrollView contentContainerStyle={styles.content}>
         {steps.length ? (

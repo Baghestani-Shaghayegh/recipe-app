@@ -192,7 +192,7 @@ export function RecipeBrowser({
                   : 'No recipes match these filters.'}
               </Text>
               {matchPantry ? (
-                <Button label="Add to my pantry" onPress={() => router.navigate('/pantry')} />
+                <Button label="Go to my pantry" onPress={() => router.navigate('/pantry')} />
               ) : null}
             </View>
           )

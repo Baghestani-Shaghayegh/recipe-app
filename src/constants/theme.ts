@@ -17,11 +17,13 @@ export const Colors = {
     prep: '#0F766E',
     prepSoft: '#E6F4F1',
     prepLine: '#9CC9C1',
-    // A day's calories, protein and fat on the Plan.
+    // A day's calories, protein, carbs and fat on the Plan.
     kcal: '#E8590C',
     kcalTrack: '#FCE7DA',
     protein: '#5E8C31',
     proteinTrack: '#E6F0DA',
+    carbs: '#3B7FC4',
+    carbsTrack: '#E0ECF8',
     fat: '#D99A1E',
     fatTrack: '#FAEFD6',
     // The pop-up message at the bottom of the screen.
@@ -46,6 +48,8 @@ export const Colors = {
     kcalTrack: '#3A2A1F',
     protein: '#A3C46A',
     proteinTrack: '#2A3320',
+    carbs: '#7DB3EA',
+    carbsTrack: '#1F2A36',
     fat: '#F2B84B',
     fatTrack: '#3A3020',
     toast: '#3A332E',

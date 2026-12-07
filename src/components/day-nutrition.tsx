@@ -17,7 +17,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const share = (value: number, goal: number) => Math.max(0, Math.min(1, value / goal));
 
 /**
- * A day's calories as a ring, and its protein and fat as bars, each filling up towards the daily
+ * A day's calories as a ring, and its protein, carbs and fat as bars, each filling up towards the daily
  * goal (typical amounts when none is set). Tapping it sets the goals.
  */
 export function DayNutrition({ total }: { total: Nutrients }) {
@@ -32,7 +32,7 @@ export function DayNutrition({ total }: { total: Nutrients }) {
       <Pressable
         onPress={() => setEditing(true)}
         accessibilityRole="button"
-        accessibilityLabel={`${kcal} kcal, ${Math.round(total.protein)} g protein, ${Math.round(total.fat)} g fat. Set daily goals`}
+        accessibilityLabel={`${kcal} kcal, ${Math.round(total.protein)} g protein, ${Math.round(total.carbs)} g carbs, ${Math.round(total.fat)} g fat. Set daily goals`}
         style={({ pressed }) => [
           styles.card,
           { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.85 : 1 },
@@ -71,6 +71,13 @@ export function DayNutrition({ total }: { total: Nutrients }) {
             goal={goal.protein}
             color={c.protein}
             track={c.proteinTrack}
+          />
+          <Macro
+            label="Carbs"
+            grams={total.carbs}
+            goal={goal.carbs}
+            color={c.carbs}
+            track={c.carbsTrack}
           />
           <Macro label="Fat" grams={total.fat} goal={goal.fat} color={c.fat} track={c.fatTrack} />
         </View>
@@ -115,17 +122,23 @@ function Macro({
   );
 }
 
-/** Daily calories, protein and fat. An empty box means the typical amount. */
+/** Daily calories, protein, carbs and fat. An empty box means the typical amount. */
 function GoalsSheet({ onClose }: { onClose: () => void }) {
   const c = useTheme();
   const { goals, setGoals } = usePlan();
   const text = (n?: number) => (n ? String(n) : '');
   const [kcal, setKcal] = useState(text(goals.kcal));
   const [protein, setProtein] = useState(text(goals.protein));
+  const [carbs, setCarbs] = useState(text(goals.carbs));
   const [fat, setFat] = useState(text(goals.fat));
 
   const save = (close: () => void) => {
-    const next: Goals = { kcal: parseGoal(kcal), protein: parseGoal(protein), fat: parseGoal(fat) };
+    const next: Goals = {
+      kcal: parseGoal(kcal),
+      protein: parseGoal(protein),
+      carbs: parseGoal(carbs),
+      fat: parseGoal(fat),
+    };
     setGoals(next);
     close();
   };
@@ -147,6 +160,13 @@ function GoalsSheet({ onClose }: { onClose: () => void }) {
             onChangeText={setProtein}
             keyboardType="number-pad"
             placeholder={String(TYPICAL_GOALS.protein)}
+          />
+          <Field
+            label="Carbs (g)"
+            value={carbs}
+            onChangeText={setCarbs}
+            keyboardType="number-pad"
+            placeholder={String(TYPICAL_GOALS.carbs)}
           />
           <Field
             label="Fat (g)"
@@ -186,7 +206,7 @@ const styles = StyleSheet.create({
   ringText: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   kcal: { fontSize: 21, fontWeight: '800', letterSpacing: -0.5 },
   kcalLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, marginTop: 2 },
-  macros: { flex: 1, gap: Spacing.three + 2 },
+  macros: { flex: 1, gap: Spacing.three },
   macroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   macroName: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   dot: { width: 9, height: 9, borderRadius: 5 },

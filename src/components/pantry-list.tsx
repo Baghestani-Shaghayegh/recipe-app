@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AddBox } from '@/components/add-box';
+import { useItemSuggestions } from '@/components/item-suggestions';
 import { Button } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { STORAGE_LABELS, STORAGES, type PantryStorage } from '@/lib/pantry-storage';
@@ -21,6 +22,7 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [text, setText] = useState('');
   const [message, setMessage] = useState<string>();
+  const suggest = useItemSuggestions(pantry);
 
   const sorted = useMemo(() => [...pantry].sort((a, b) => a.localeCompare(b)), [pantry]);
   const counts = useMemo(() => {
@@ -30,9 +32,9 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
   }, [pantry, storageOf]);
   const shown = filter === 'all' ? sorted : sorted.filter((item) => storageOf(item) === filter);
 
-  const add = () => {
-    if (!text.trim()) return;
-    const added = addToPantry(text);
+  const add = (value = text) => {
+    if (!value.trim()) return;
+    const added = addToPantry(value);
     setMessage(added ? undefined : 'Already in your pantry.');
     setText('');
   };
@@ -53,6 +55,7 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
         onSubmit={add}
         placeholder="Add to pantry, e.g. 2 kg rice"
         label="Add to pantry"
+        suggest={suggest}
       />
       {message ? <Text style={[styles.message, { color: c.textSecondary }]}>{message}</Text> : null}
       <ScrollView

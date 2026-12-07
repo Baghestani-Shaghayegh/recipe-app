@@ -21,6 +21,8 @@ type KitchenContextValue = {
   /** Adds items from text like "eggs, milk". Returns how many were new. */
   addToPantry: (text: string) => number;
   removeFromPantry: (item: string) => void;
+  /** Everything ever added to the pantry, newest first: for suggestions while typing. */
+  pastItems: string[];
   /** Best-before dates by pantry item. */
   expiry: Expiry;
   /** Sets the date ("2026-10-07") for a pantry item, or clears it with undefined. */
@@ -56,6 +58,7 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
     'pantryInfo.v1',
     () => ({}),
   );
+  const [pastItems, setPastItems] = usePersistedState<string[]>('pastItems.v1', () => []);
   const [makeNext, setMakeNext, nextLoaded] = usePersistedState<MakeNextItem[]>(
     'makeNext.v1',
     () => [],
@@ -87,6 +90,10 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
         });
       }
       const added = newPantryItems(pantry, parts.map((p) => p.name).join('\n'));
+      setPastItems((prev) => {
+        const names = parts.map((p) => p.name);
+        return [...names, ...prev.filter((n) => !names.includes(n))].slice(0, 300);
+      });
       if (!added.length) return 0;
       setPantry((prev) => [...added, ...prev]);
       const now = Date.now();
@@ -101,7 +108,7 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       }));
       return added.length;
     },
-    [pantry, setPantry, setInfo],
+    [pantry, setPantry, setInfo, setPastItems],
   );
 
   const setPantryLevel = useCallback(
@@ -191,6 +198,7 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       pantry,
       addToPantry,
       removeFromPantry,
+      pastItems,
       expiry,
       setExpiry,
       storageOf,
@@ -220,6 +228,7 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       pantry,
       addToPantry,
       removeFromPantry,
+      pastItems,
       expiry,
       setExpiry,
       makeNext,

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AddBox } from '@/components/add-box';
+import { useItemSuggestions } from '@/components/item-suggestions';
 import { Toast, type ToastMessage } from '@/components/toast';
 import { Button, confirm, SectionTitle } from '@/components/ui';
 import { Features } from '@/constants/features';
@@ -80,6 +81,11 @@ export default function ShoppingScreen() {
     .filter((e) => !e.section || (!pantryHas(pantry, e.name) && !itemKeys.has(shoppingKey(e.name))))
     .map((e) => ({ ...e, section: e.section ?? guessSection(e.name) }));
   type ListExtra = (typeof listExtras)[number];
+  // Suggestions while typing leave out what's already on the list.
+  const suggest = useItemSuggestions([
+    ...items.map((i) => i.name),
+    ...listExtras.map((e) => e.name),
+  ]);
 
   /**
    * Puts bought things away: food goes into the pantry (which takes it off the list), anything
@@ -135,10 +141,10 @@ export default function ShoppingScreen() {
     !cartCount || cartCount === total ? `Add all ${total} to pantry` : `Add ${cartCount} to pantry`;
 
   // Something already on the list isn't added a second time.
-  const add = () => {
-    if (!text.trim()) return;
+  const add = (value = text) => {
+    if (!value.trim()) return;
     const onList = new Set([...itemKeys, ...extras.map((e) => shoppingKey(e.name))]);
-    const names = text
+    const names = value
       .split(/[,\n]/)
       .map((t) => t.trim())
       .filter(Boolean);
@@ -202,6 +208,7 @@ export default function ShoppingScreen() {
           onSubmit={add}
           placeholder="Add an item, e.g. tomatoes"
           label="Add an item"
+          suggest={suggest}
         />
 
         {items.length || listExtras.length ? (

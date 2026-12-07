@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Toast, type ToastMessage } from '@/components/toast';
-import { Chip, confirm } from '@/components/ui';
+import { Chip, confirm, Segmented } from '@/components/ui';
 import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
 import { guessSection, SECTION_LABELS } from '@/lib/foods';
 import { isStaple, pantryHas } from '@/lib/pantry';
@@ -20,8 +20,15 @@ const capitalize = (s: string) => s.replace(/^./, (ch) => ch.toUpperCase());
 export default function IngredientScreen() {
   const c = useTheme();
   const { name: item = '' } = useLocalSearchParams<{ name: string }>();
-  const { pantry, storageOf, setStorage, pantryInfo, setPantryAmount, removeFromPantry } =
-    useKitchen();
+  const {
+    pantry,
+    storageOf,
+    setStorage,
+    pantryInfo,
+    setPantryAmount,
+    setPantryLevel,
+    removeFromPantry,
+  } = useKitchen();
   const { recipes } = useRecipes();
   const { addExtras } = useShopping();
   const [editing, setEditing] = useState(false);
@@ -47,6 +54,39 @@ export default function IngredientScreen() {
   }, [recipes, pantry, item]);
 
   const saveAmount = () => setPantryAmount(item, draft);
+
+  // Plenty / Running low / Out: running low offers the shopping list, out moves it there.
+  const onLevel = async (level: 'plenty' | 'low' | 'out') => {
+    if (level === 'out') {
+      const ok = await confirm(
+        `Out of ${item}?`,
+        'It will be taken out of your pantry and put on your shopping list.',
+        'Yes, it’s out',
+      );
+      if (!ok) return;
+      addExtras(item);
+      removeFromPantry(item);
+      router.back();
+      return;
+    }
+    setPantryLevel(item, level);
+    if (level === 'low') {
+      setNote({
+        title: `Running low on ${item}`,
+        action: {
+          label: 'Add to list',
+          onPress: () => {
+            addExtras(item);
+            // The message closes itself after its button; show the confirmation after that.
+            setTimeout(
+              () => setNote({ title: `${capitalize(item)} is on your shopping list`, done: true }),
+              0,
+            );
+          },
+        },
+      });
+    }
+  };
 
   const onDelete = async () => {
     if (await confirm(`Remove ${item}?`, 'It will be taken out of your pantry.', 'Remove')) {
@@ -114,6 +154,18 @@ export default function IngredientScreen() {
               <Text style={[styles.statLabel, { color: c.textSecondary }]}>Amount</Text>
               <Text style={[styles.statValue, { color: c.text }]}>{info?.amount ?? '—'}</Text>
             </View>
+          </View>
+
+          <View style={styles.level}>
+            <Segmented
+              value={info?.level ?? 'plenty'}
+              onChange={(v) => void onLevel(v)}
+              options={[
+                { value: 'plenty', label: 'Plenty' },
+                { value: 'low', label: 'Running low' },
+                { value: 'out', label: 'Out' },
+              ]}
+            />
           </View>
 
           {editing ? (
@@ -219,6 +271,7 @@ const styles = StyleSheet.create({
   stat: { borderLeftWidth: 1, paddingLeft: Spacing.three, gap: 2, minWidth: 110 },
   statLabel: { fontSize: 13 },
   statValue: { fontSize: 18, fontWeight: '700' },
+  level: { marginTop: Spacing.three },
   editor: { gap: Spacing.three, marginTop: Spacing.three },
   input: {
     borderWidth: 1,

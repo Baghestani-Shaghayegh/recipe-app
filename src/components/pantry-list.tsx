@@ -109,6 +109,9 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
                   <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
                     {item}
                   </Text>
+                  {info?.level === 'low' ? (
+                    <Text style={[styles.small, styles.low, { color: c.accent }]}>Running low</Text>
+                  ) : null}
                 </View>
                 <View style={styles.right}>
                   {info?.amount ? (
@@ -170,6 +173,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   name: { fontSize: 16, fontWeight: '600', textTransform: 'capitalize' },
   small: { fontSize: 13 },
+  low: { fontWeight: '600' },
   right: { alignItems: 'flex-end', gap: 2 },
   amount: { fontSize: 16, fontWeight: '600' },
   editor: {

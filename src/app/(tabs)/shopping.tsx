@@ -88,7 +88,8 @@ export default function ShoppingScreen() {
   const bought = (names: string[], removed: ListExtra[]) => {
     const food = [...names, ...removed.filter((e) => e.section !== 'Other').map((e) => e.name)];
     const fresh = newPantryItems(pantry, food.join('\n'));
-    if (fresh.length) addToPantry(fresh.join('\n'));
+    // Everything bought goes through the pantry, so things you were running low on are restocked.
+    if (food.length) addToPantry(food.join('\n'));
     removed.forEach((e) => removeExtra(e.id));
     clearChecked();
     const count = names.length + removed.length;

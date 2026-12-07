@@ -9,7 +9,9 @@ import { formatAmount } from '@/lib/shopping';
 import { usePersistedState } from './persisted';
 
 export type MakeNextItem = { recipeId: string; addedAt: number };
-export type PantryInfo = { added: number; amount?: string };
+/** How much is left, roughly: no amounts to type, just a tap. */
+export type StockLevel = 'plenty' | 'low';
+export type PantryInfo = { added: number; amount?: string; level?: StockLevel };
 export type CookedEntry = { recipeId: string; cookedAt: number };
 
 type KitchenContextValue = {
@@ -29,6 +31,7 @@ type KitchenContextValue = {
   /** When each item was added (ms) and how much there is ("2 kg"), if known. */
   pantryInfo: Record<string, PantryInfo>;
   setPantryAmount: (item: string, amount: string) => void;
+  setPantryLevel: (item: string, level: StockLevel) => void;
 
   makeNext: MakeNextItem[];
   isInMakeNext: (recipeId: string) => boolean;
@@ -74,6 +77,15 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
               : undefined;
           return { name: (ing?.name || t).toLowerCase(), amount };
         });
+      // Buying something you were running low on puts it back to plenty.
+      const restocked = parts.map((p) => p.name).filter((n) => pantry.includes(n));
+      if (restocked.length) {
+        setInfo((prev) => {
+          const next = { ...prev };
+          for (const n of restocked) if (next[n]?.level) next[n] = { ...next[n], level: undefined };
+          return next;
+        });
+      }
       const added = newPantryItems(pantry, parts.map((p) => p.name).join('\n'));
       if (!added.length) return 0;
       setPantry((prev) => [...added, ...prev]);
@@ -90,6 +102,15 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       return added.length;
     },
     [pantry, setPantry, setInfo],
+  );
+
+  const setPantryLevel = useCallback(
+    (item: string, level: StockLevel) =>
+      setInfo((prev) => ({
+        ...prev,
+        [item]: { ...prev[item], added: prev[item]?.added ?? Date.now(), level },
+      })),
+    [setInfo],
   );
 
   const setPantryAmount = useCallback(
@@ -176,6 +197,7 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       setStorage,
       pantryInfo,
       setPantryAmount,
+      setPantryLevel,
       makeNext,
       isInMakeNext,
       toggleMakeNext,
@@ -194,6 +216,7 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       infoLoaded,
       pantryInfo,
       setPantryAmount,
+      setPantryLevel,
       pantry,
       addToPantry,
       removeFromPantry,

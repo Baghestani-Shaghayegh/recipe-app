@@ -14,6 +14,7 @@ import {
 import { Button, Chip, Field } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { parseIngredientList } from '@/lib/ingredients';
+import { isOptional } from '@/lib/pantry';
 import { estimateNutrition, type Nutrients } from '@/lib/nutrition';
 import { deleteRecipePhoto, pickRecipePhoto } from '@/lib/photos';
 import {
@@ -81,6 +82,22 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
   const [ingredients, setIngredients] = useState(
     start?.ingredients.map((i) => i.text).join('\n') ?? '',
   );
+  // One chip per ingredient line; tapping it adds or removes "(optional)" on that line.
+  const ingredientLines = ingredients
+    .split('\n')
+    .map((line, index) => ({ line: line.trim(), index }))
+    .filter(({ line }) => line);
+  const toggleOptional = (index: number) =>
+    setIngredients((text) =>
+      text
+        .split('\n')
+        .map((line, i) => {
+          if (i !== index) return line;
+          if (OPTIONAL_MARK.test(line)) return line.replace(OPTIONAL_MARK, '');
+          return isOptional({ text: line }) ? line : `${line.trimEnd()} (optional)`;
+        })
+        .join('\n'),
+    );
   const [steps, setSteps] = useState(start?.steps.join('\n') ?? '');
   const [notes, setNotes] = useState(start?.notes ?? '');
   const [sourceUrl, setSourceUrl] = useState(start?.sourceUrl ?? '');
@@ -306,12 +323,32 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
 
         <Field
           label="Ingredients"
-          hint="One per line, like “2 cups flour”. Add “(optional)” to anything you can leave out"
+          hint="One per line, like “2 cups flour”"
           value={ingredients}
           onChangeText={setIngredients}
           multiline
           placeholder={'2 cups flour\n1 tsp salt\n3 eggs'}
         />
+
+        {ingredientLines.length ? (
+          <View style={styles.group}>
+            <Text style={[styles.label, { color: c.text }]}>Optional</Text>
+            <Text style={[styles.hint, { color: c.textSecondary }]}>
+              Tap what you can cook without. It won’t stop the recipe being ready to cook.
+            </Text>
+            <View style={styles.chips}>
+              {ingredientLines.map(({ line, index }) => (
+                <Chip
+                  key={index}
+                  label={line.replace(OPTIONAL_MARK, '')}
+                  selected={isOptional({ text: line })}
+                  onPress={() => toggleOptional(index)}
+                  accessibilityLabel={`${line.replace(OPTIONAL_MARK, '')}: optional`}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <Field
           label="Steps"
@@ -370,6 +407,9 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
     </KeyboardAvoidingView>
   );
 }
+
+// "(optional)" or ", optional" at the end of an ingredient line.
+const OPTIONAL_MARK = /\s*(?:\(\s*optional\s*\)|,\s*optional)\s*$/i;
 
 const styles = StyleSheet.create({
   headerButton: { fontSize: 17, paddingHorizontal: Spacing.two },

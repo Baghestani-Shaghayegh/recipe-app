@@ -8,7 +8,8 @@ import { Toast, type ToastMessage } from '@/components/toast';
 import { Chip, confirm, Segmented } from '@/components/ui';
 import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
 import { guessSection, SECTION_LABELS } from '@/lib/foods';
-import { isStaple, pantryHas } from '@/lib/pantry';
+import { alwaysOnHand, pantryHas } from '@/lib/pantry';
+import { splitIngredients } from '@/lib/shopping';
 import { STORAGE_LABELS, STORAGES } from '@/lib/pantry-storage';
 import { useKitchen } from '@/store/kitchen';
 import { useRecipes } from '@/store/recipes';
@@ -39,13 +40,14 @@ export default function IngredientScreen() {
 
   // Recipes that use it, the ones you have the most for first.
   const matches = useMemo(() => {
-    const have = (n: string) => isStaple(n) || pantryHas(pantry, n);
+    const have = (n: string) => alwaysOnHand(n) || pantryHas(pantry, n);
     return recipes
-      .filter((r) => r.ingredients.some((ing) => pantryHas([item], ing.name)))
-      .map((recipe) => ({
+      .map((recipe) => ({ recipe, lines: splitIngredients(recipe.ingredients) }))
+      .filter(({ lines }) => lines.some((ing) => pantryHas([item], ing.name)))
+      .map(({ recipe, lines }) => ({
         recipe,
-        have: recipe.ingredients.filter((ing) => have(ing.name)).length,
-        total: recipe.ingredients.length,
+        have: lines.filter((ing) => have(ing.name)).length,
+        total: lines.length,
       }))
       .sort(
         (a, b) =>

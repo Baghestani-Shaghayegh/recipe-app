@@ -19,7 +19,7 @@ import { categoryGroup, dietGroup, timeGroup } from '@/components/recipe-filters
 import { Button } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
-import { recommend } from '@/lib/pantry';
+import { recommend } from '@/lib/recipe-match';
 import { shoppingName } from '@/lib/shopping';
 import { allTags, filterRecipes, type Category, type Recipe } from '@/lib/recipe';
 import { useKitchen } from '@/store/kitchen';

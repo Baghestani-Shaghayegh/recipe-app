@@ -23,7 +23,8 @@ import { NutritionPanel } from '@/components/nutrition-panel';
 import { Chip, confirm } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
-import { isStaple, pantryHas } from '@/lib/pantry';
+import { alwaysOnHand, pantryHas } from '@/lib/pantry';
+import { splitIngredients } from '@/lib/shopping';
 import { dayName, MEAL_LABELS } from '@/lib/plan';
 import { recipeToText, sharedPayload } from '@/lib/share';
 import { findSubstitutions } from '@/lib/substitutions';
@@ -68,6 +69,8 @@ export default function RecipeDetailScreen() {
     );
   }
 
+  // One line per thing: "parsley and chives" is two, each with its own ✓ or +.
+  const lines = splitIngredients(recipe.ingredients);
   const baseServings = recipe.servings;
   const servings = chosenServings ?? baseServings;
   const factor = scaleFactor(baseServings, servings);
@@ -77,7 +80,7 @@ export default function RecipeDetailScreen() {
   const stats: [string, string][] = [
     ['Skill level', difficultyOf(recipe)],
     ['Cook time', total !== undefined ? formatMinutes(total) : '—'],
-    ['Ingredients', String(recipe.ingredients.length)],
+    ['Ingredients', String(lines.length)],
     [
       'Est. calories',
       nutrition
@@ -94,10 +97,10 @@ export default function RecipeDetailScreen() {
         day: 'numeric',
       })
     : undefined;
-  // In the pantry (basics like salt and water count once there's a pantry), or missing.
+  // In the pantry (water counts once there's a pantry), or missing.
   const ingredientStatus = (name: string) =>
-    pantry.length && (isStaple(name) || pantryHas(pantry, name)) ? 'have' : 'missing';
-  const haveCount = recipe.ingredients.filter((i) => ingredientStatus(i.name) === 'have').length;
+    pantry.length && (alwaysOnHand(name) || pantryHas(pantry, name)) ? 'have' : 'missing';
+  const haveCount = lines.filter((i) => ingredientStatus(i.name) === 'have').length;
 
   const onShare = async () => {
     const message = recipeToText(recipe, { factor, servings, units });
@@ -327,8 +330,8 @@ export default function RecipeDetailScreen() {
               </Pressable>
             </View>
             <Text style={[styles.meta, { color: c.textSecondary }]}>
-              You have {haveCount} of {recipe.ingredients.length} ingredient
-              {recipe.ingredients.length === 1 ? '' : 's'}
+              You have {haveCount} of {lines.length} ingredient
+              {lines.length === 1 ? '' : 's'}
             </Text>
             {Features.unitSwitch ? (
               <View style={styles.unitRow}>
@@ -343,7 +346,7 @@ export default function RecipeDetailScreen() {
               </View>
             ) : null}
             <View style={[styles.ingList, { backgroundColor: c.card, borderColor: c.border }]}>
-              {recipe.ingredients.map((ing, i) => {
+              {lines.map((ing, i) => {
                 const text = scaleIngredientText(ing, factor, units);
                 // Matched by name, so it stays ticked when the servings change.
                 const name = (ing.name || text).toLowerCase();

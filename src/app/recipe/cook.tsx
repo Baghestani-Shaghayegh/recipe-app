@@ -15,7 +15,8 @@ import {
 import { Button } from '@/components/ui';
 import { UsedUpSheet } from '@/components/used-up-sheet';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
-import { isStaple, pantryHas } from '@/lib/pantry';
+import { alwaysOnHand, pantryHas } from '@/lib/pantry';
+import { splitIngredients } from '@/lib/shopping';
 import { scaleFactor, scaleIngredientText } from '@/lib/scale';
 import { findTimers, formatClock } from '@/lib/timers';
 import { convertTemperatures, type UnitSystem } from '@/lib/units';
@@ -89,7 +90,9 @@ export default function CookScreen() {
 
   // Pantry items this recipe used, for "Used anything up?" after cooking.
   const used = pantry.filter((p) =>
-    recipe.ingredients.some((ing) => !isStaple(ing.name) && pantryHas([p], ing.name)),
+    splitIngredients(recipe.ingredients).some(
+      (ing) => !alwaysOnHand(ing.name) && pantryHas([p], ing.name),
+    ),
   );
 
   const leave = (cooked: boolean) => {

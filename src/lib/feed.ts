@@ -1,5 +1,5 @@
 import type { DietId } from './diet';
-import { matchRecipe } from './pantry';
+import { matchRecipe } from './recipe-match';
 import { filterRecipes, type Category, type Recipe } from './recipe';
 
 /** The part of a recipe that's published with a post (no photo, rating, favorite or dates). */

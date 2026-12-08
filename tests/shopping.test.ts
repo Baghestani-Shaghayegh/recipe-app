@@ -10,6 +10,7 @@ import {
   mealsShopping,
   shoppingKey,
   shoppingParts,
+  splitIngredients,
   shoppingRecipes,
   shoppingListText,
   shoppingName,
@@ -57,7 +58,7 @@ test('shopping names drop prep words and notes', () => {
   assert.equal(shoppingName('Fresh'), 'fresh');
 });
 
-test('adds up the same ingredient across recipes and skips pantry and staples', () => {
+test('adds up the same ingredient across recipes and skips the pantry and water', () => {
   const items = buildShoppingList(
     [
       recipe('Omelette', '3 eggs\n1 tbsp butter\nSalt and pepper\n1 cup milk'),
@@ -70,7 +71,17 @@ test('adds up the same ingredient across recipes and skips pantry and staples', 
     ['butter', 'Flour'],
   );
   const m = byName(items);
-  assert.deepEqual(Object.keys(m).sort(), ['eggs', 'garlic', 'herbs', 'lamb', 'milk', 'onions']);
+  assert.deepEqual(Object.keys(m).sort(), [
+    'eggs',
+    'garlic',
+    'herbs',
+    'lamb',
+    'milk',
+    'olive oil',
+    'onions',
+    'pepper',
+    'salt',
+  ]);
   assert.equal(m.eggs.quantity, '5');
   assert.deepEqual(m.eggs.recipes, ['Omelette', 'Pancakes']);
   assert.equal(m.eggs.section, 'Dairy & eggs');
@@ -184,10 +195,16 @@ test('an ingredient with "and" is two things to buy, unless it is one dish', () 
   assert.deepEqual(shoppingParts('salt & pepper'), ['salt', 'pepper']);
   assert.deepEqual(shoppingParts('sweet and sour sauce'), ['sweet and sour sauce']);
   assert.deepEqual(shoppingParts('red lentils'), ['red lentils']);
+  assert.deepEqual(
+    splitIngredients(parseIngredientList('2 tbsp chopped parsley and chives\nwater or broth')).map(
+      (i) => i.text,
+    ),
+    ['1 tbsp parsley', '1 tbsp chives', 'water or broth'],
+  );
   const herbs = recipe('Omelette', '2 tbsp chopped parsley and chives\nsalt and pepper');
   assert.deepEqual(
-    buildShoppingList([herbs], ['chives']).map((i) => i.name),
-    ['parsley'],
+    buildShoppingList([herbs], ['chives', 'salt']).map((i) => i.name),
+    ['parsley', 'pepper'],
   );
 });
 

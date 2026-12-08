@@ -3,13 +3,13 @@ import { test } from 'node:test';
 
 import { parseIngredientList } from '../src/lib/ingredients.ts';
 import {
+  alwaysOnHand,
   isStaple,
-  matchRecipe,
   newPantryItems,
   normalizeWords,
   pantryHas,
-  recommend,
 } from '../src/lib/pantry.ts';
+import { matchRecipe, recommend } from '../src/lib/recipe-match.ts';
 import type { Recipe } from '../src/lib/recipe.ts';
 
 function recipe(title: string, ingredients: string): Recipe {
@@ -80,16 +80,29 @@ test('pantry matching: parts of a food count as the food', () => {
   assert.ok(pantryHas(['basil'], 'fresh basil leaves'));
 });
 
-test('match skips staples', () => {
-  const m = matchRecipe(recipe('Omelette', '3 eggs\n1 tbsp butter\nSalt and pepper'), ['eggs']);
+test('match counts salt and pepper, splits lines with "and", skips water', () => {
+  const m = matchRecipe(
+    recipe(
+      'Omelette',
+      '3 eggs\n1 tbsp butter\n2 tbsp parsley and chives\nSalt and pepper\n1 cup water',
+    ),
+    ['eggs', 'chives', 'salt'],
+  );
   assert.deepEqual(
     m.have.map((i) => i.name),
-    ['eggs'],
+    ['eggs', 'chives', 'salt'],
   );
   assert.deepEqual(
     m.missing.map((i) => i.name),
-    ['butter'],
+    ['butter', 'parsley', 'pepper'],
   );
+});
+
+test('only water and ice are always on hand', () => {
+  for (const n of ['water', 'cold water', 'ice cubes', 'boiling water'])
+    assert.ok(alwaysOnHand(n), n);
+  for (const n of ['salt', 'black pepper', 'olive oil', 'coconut water'])
+    assert.ok(!alwaysOnHand(n), n);
 });
 
 test('recommend: ready, almost, and too far', () => {
@@ -103,7 +116,7 @@ test('recommend: ready, almost, and too far', () => {
   const empty = recipe('Empty', '');
   const r = recommend(
     [pancakes, omelette, toast, soup, empty],
-    ['eggs', 'butter', 'flour', 'milk'],
+    ['eggs', 'butter', 'flour', 'milk', 'salt'],
   );
   assert.deepEqual(
     r.ready.map((m) => m.recipe.title),

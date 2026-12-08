@@ -11,7 +11,7 @@ import { Features } from '@/constants/features';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { describeExpiry, expiringItems, recipesToUseUp } from '@/lib/expiry';
 import { suggestForYou } from '@/lib/suggest';
-import { recommend, type RecipeMatch } from '@/lib/pantry';
+import { recommend, type RecipeMatch } from '@/lib/recipe-match';
 import { type DietId } from '@/lib/diet';
 import { filterRecipes, type Category } from '@/lib/recipe';
 import { useKitchen } from '@/store/kitchen';

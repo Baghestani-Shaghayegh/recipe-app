@@ -10,7 +10,7 @@ import { ActionSheet } from '@/components/action-sheet';
 import { Button } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { compactCount, type FeedPost } from '@/lib/feed';
-import { isStaple, pantryHas } from '@/lib/pantry';
+import { alwaysOnHand, pantryHas } from '@/lib/pantry';
 import { formatMinutes, totalMinutes } from '@/lib/recipe';
 import { useAccount } from '@/store/account';
 import { useFeed } from '@/store/feed';
@@ -277,7 +277,7 @@ function RecipeSheet({
 
             <Text style={[styles.sheetSection, { color: c.text }]}>Ingredients</Text>
             {(r.ingredients ?? []).map((ing, i) => {
-              const have = pantry.length > 0 && !isStaple(ing.name) && pantryHas(pantry, ing.name);
+              const have = pantry.length > 0 && !alwaysOnHand(ing.name) && pantryHas(pantry, ing.name);
               return (
                 <View key={i} style={styles.row}>
                   <Text style={[styles.bullet, { color: have ? c.accent : c.textSecondary }]}>

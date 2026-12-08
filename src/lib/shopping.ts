@@ -1,7 +1,7 @@
 import { guessSection, SECTION_LABELS, type StoreSection } from './foods';
 import type { Ingredient } from './ingredients';
 import { findFood } from './nutrition';
-import { DESCRIPTORS, isStaple, normalizeWords, pantryHas } from './pantry';
+import { alwaysOnHand, DESCRIPTORS, isStaple, normalizeWords, pantryHas } from './pantry';
 import type { Recipe } from './recipe';
 
 export type ShoppingItem = {
@@ -134,6 +134,26 @@ export function perThing(ingredients: Ingredient[]): Ingredient[] {
   });
 }
 
+/**
+ * One line per thing for the recipe page and pantry matching: "2 tbsp parsley and chives" becomes
+ * "1 tbsp parsley" and "1 tbsp chives", "Salt and pepper" becomes salt and pepper. A choice
+ * ("water or broth") stays one line.
+ */
+export function splitIngredients(ingredients: Ingredient[]): Ingredient[] {
+  return ingredients.flatMap((ing) => {
+    if (/\bor\b/i.test(ing.name)) return [ing];
+    const parts = shoppingParts(ing.name);
+    if (parts.length < 2) return [ing];
+    const amount = ing.amount === undefined ? undefined : ing.amount / parts.length;
+    return parts.map((name) => ({
+      ...ing,
+      name,
+      amount,
+      text: amount === undefined ? name : `${withUnit(amount, ing.unit)} ${name}`,
+    }));
+  });
+}
+
 /** One key per ingredient on the list: "2 Ripe Tomatoes, chopped" and "tomato" share "tomato". */
 export function shoppingKey(name: string): string {
   const short = shoppingName(name);
@@ -217,7 +237,7 @@ export function buildShoppingList(recipes: Recipe[], pantry: string[]): Shopping
   const groups = new Map<string, Group>();
 
   const add = (ing: Ingredient, recipeTitle: string) => {
-    if (isStaple(ing.name) || pantryHas(pantry, ing.name)) return;
+    if (alwaysOnHand(ing.name) || pantryHas(pantry, ing.name)) return;
     const name = shoppingName(ing.name);
     const key = shoppingKey(ing.name);
     let g = groups.get(key);
@@ -274,7 +294,7 @@ export function mealsShopping(
   const have = new Map<string, string>();
   for (const r of recipes) {
     for (const ing of perThing(r.ingredients)) {
-      if (isStaple(ing.name) || !pantryHas(pantry, ing.name)) continue;
+      if (alwaysOnHand(ing.name) || !pantryHas(pantry, ing.name)) continue;
       const key = shoppingKey(ing.name);
       if (!have.has(key)) have.set(key, shoppingName(ing.name));
     }

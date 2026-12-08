@@ -1,5 +1,5 @@
 import { guessSection, SECTION_LABELS, type StoreSection } from './foods';
-import type { Ingredient } from './ingredients';
+import { parseIngredientList, type Ingredient } from './ingredients';
 import { findFood } from './nutrition';
 import { alwaysOnHand, DESCRIPTORS, isStaple, normalizeWords, pantryHas } from './pantry';
 import type { Recipe } from './recipe';
@@ -124,7 +124,7 @@ export function shoppingParts(name: string): string[] {
 
 /** An ingredient line per thing to buy ("parsley and chives" becomes parsley, chives). */
 export function perThing(ingredients: Ingredient[]): Ingredient[] {
-  return ingredients.flatMap((ing) => {
+  return splitIngredients(ingredients).flatMap((ing) => {
     const parts = shoppingParts(ing.name);
     if (parts.length > 1) {
       return parts.map((name) => ({ ...ing, name, amount: undefined, unit: undefined }));
@@ -134,23 +134,40 @@ export function perThing(ingredients: Ingredient[]): Ingredient[] {
   });
 }
 
+// Bits of a line that aren't a food: "salt and pepper, to taste", "garlic, minced and fried".
+const NOT_FOOD =
+  /^(?:plus\b|more\b|divided|optional|to taste|as needed|for\b|about\b|at room|room temperature|softened|melted|minced|chopped|diced|sliced|grated|fried|sautéed|crushed|beaten|peeled)/i;
+
 /**
  * One line per thing for the recipe page and pantry matching: "2 tbsp parsley and chives" becomes
- * "1 tbsp parsley" and "1 tbsp chives", "Salt and pepper" becomes salt and pepper. A choice
- * ("water or broth") stays one line.
+ * "1 tbsp parsley" and "1 tbsp chives"; "salt, pepper and paprika" is three; "2 cloves garlic
+ * and 1 onion" keeps each amount. A choice ("water or broth") and one dish ("sweet and sour
+ * sauce") stay one line.
  */
 export function splitIngredients(ingredients: Ingredient[]): Ingredient[] {
   return ingredients.flatMap((ing) => {
-    if (/\bor\b/i.test(ing.name)) return [ing];
-    const parts = shoppingParts(ing.name);
-    if (parts.length < 2) return [ing];
-    const amount = ing.amount === undefined ? undefined : ing.amount / parts.length;
-    return parts.map((name) => ({
-      ...ing,
-      name,
-      amount,
-      text: amount === undefined ? name : `${withUnit(amount, ing.unit)} ${name}`,
-    }));
+    if (/\bor\b/i.test(ing.text) || ONE_THING.test(ing.text)) return [ing];
+    if (!/\s(?:and|&)\s|&/i.test(ing.text)) return [ing];
+    const pieces = ing.text
+      .replace(/\([^)]*\)/g, ' ')
+      .split(/\s*,\s*|\s+(?:and|&)\s+|\s*&\s*/i)
+      .map((p) => p.trim())
+      .filter((p) => p && !NOT_FOOD.test(p));
+    if (pieces.length < 2) return [ing];
+    const parsed = pieces
+      .map((p) => parseIngredientList(p)[0])
+      .filter((p) => p?.name && shoppingName(p.name));
+    if (parsed.length < 2) return [ing];
+    // "2 tbsp parsley and chives": one amount for all of them, shared out.
+    const shared =
+      parsed[0].amount !== undefined && parsed.slice(1).every((p) => p.amount === undefined);
+    return parsed.map((p) => {
+      const name = shoppingName(p.name) || p.name;
+      if (!shared) return { ...p, name, text: p.amount === undefined ? name : p.text };
+      const amount = parsed[0].amount! / parsed.length;
+      const unit = parsed[0].unit;
+      return { text: `${withUnit(amount, unit)} ${name}`, amount, unit, name };
+    });
   });
 }
 

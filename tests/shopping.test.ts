@@ -252,3 +252,28 @@ test('notes about how much, and choices, are left out of shopping names', () => 
     ['broth', 'chicken stock', 'butter'],
   );
 });
+
+test('splits every kind of ingredient list into one line per thing', () => {
+  const lines = (text: string) => splitIngredients(parseIngredientList(text)).map((i) => i.text);
+  assert.deepEqual(lines('salt, pepper and paprika'), ['salt', 'pepper', 'paprika']);
+  assert.deepEqual(lines('salt and pepper, to taste'), ['salt', 'pepper']);
+  assert.deepEqual(lines('2 cloves garlic and 1 onion'), ['2 cloves garlic', '1 onion']);
+  assert.deepEqual(lines('Salt & freshly ground black pepper'), ['salt', 'black pepper']);
+  for (const one of [
+    'sweet and sour sauce',
+    'mac and cheese',
+    'water or broth',
+    '1 onion, chopped',
+    '3 garlic cloves, minced and fried',
+    '1 cup flour, plus more for dusting',
+    '200 g chicken (breast and thighs)',
+  ])
+    assert.deepEqual(lines(one), [one], one);
+  const soup = recipe('Soup', 'salt, pepper and paprika\n2 cloves garlic and 1 onion');
+  assert.deepEqual(
+    buildShoppingList([soup], ['salt', 'onion'])
+      .map((i) => i.name)
+      .sort(),
+    ['garlic', 'paprika', 'pepper'],
+  );
+});

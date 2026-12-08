@@ -59,7 +59,12 @@ export default function RootLayout() {
                       <Stack.Screen name="plan/pick" options={{ title: 'Choose a meal' }} />
                       <Stack.Screen
                         name="recipe/edit"
-                        options={{ title: 'New recipe', presentation: 'modal' }}
+                        // Closes only with Save or Cancel: no swiping it away by accident.
+                        options={{
+                          title: 'New recipe',
+                          presentation: 'modal',
+                          gestureEnabled: false,
+                        }}
                       />
                       <Stack.Screen
                         name="account"
@@ -76,7 +81,11 @@ export default function RootLayout() {
                       />
                       <Stack.Screen
                         name="recipe/import"
-                        options={{ title: 'Paste a link', presentation: 'modal' }}
+                        options={{
+                          title: 'Paste a link',
+                          presentation: 'modal',
+                          gestureEnabled: false,
+                        }}
                       />
                     </Stack>
                   </FeedProvider>

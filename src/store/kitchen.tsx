@@ -13,6 +13,12 @@ export type MakeNextItem = { recipeId: string; addedAt: number };
 export type StockLevel = 'plenty' | 'low';
 export type PantryInfo = { added: number; amount?: string; level?: StockLevel };
 export type CookedEntry = { recipeId: string; cookedAt: number };
+/** What removing pantry items took away, so it can be put back (Undo). */
+export type PantrySnapshot = {
+  items: string[];
+  info: Record<string, PantryInfo>;
+  storage: Record<string, PantryStorage>;
+};
 
 type KitchenContextValue = {
   loaded: boolean;
@@ -21,6 +27,10 @@ type KitchenContextValue = {
   /** Adds items from text like "eggs, milk". Returns how many were new. */
   addToPantry: (text: string) => number;
   removeFromPantry: (item: string) => void;
+  /** Removes several at once and returns what they were, for Undo. */
+  removePantryItems: (items: string[]) => PantrySnapshot;
+  /** Puts removed items back as they were. */
+  restorePantry: (snapshot: PantrySnapshot) => void;
   /** Everything ever added to the pantry, newest first: for suggestions while typing. */
   pastItems: string[];
   /** Best-before dates by pantry item. */
@@ -155,6 +165,36 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
     [setPantry, setExpiry, setStorageState, setInfo],
   );
 
+  const removePantryItems = useCallback(
+    (items: string[]): PantrySnapshot => {
+      const gone = new Set(items);
+      const pick = <T,>(rec: Record<string, T>) =>
+        Object.fromEntries(Object.entries(rec).filter(([k]) => gone.has(k)));
+      const snapshot = {
+        items: pantry.filter((p) => gone.has(p)),
+        info: pick(pantryInfo),
+        storage: pick(storage),
+      };
+      const keep = <T,>(rec: Record<string, T>) =>
+        Object.fromEntries(Object.entries(rec).filter(([k]) => !gone.has(k)));
+      setPantry((prev) => prev.filter((p) => !gone.has(p)));
+      setInfo(keep);
+      setStorageState(keep);
+      setExpiryState(keep);
+      return snapshot;
+    },
+    [pantry, pantryInfo, storage, setPantry, setInfo, setStorageState, setExpiryState],
+  );
+
+  const restorePantry = useCallback(
+    (snap: PantrySnapshot) => {
+      setPantry((prev) => [...snap.items.filter((i) => !prev.includes(i)), ...prev]);
+      setInfo((prev) => ({ ...prev, ...snap.info }));
+      setStorageState((prev) => ({ ...prev, ...snap.storage }));
+    },
+    [setPantry, setInfo, setStorageState],
+  );
+
   const isInMakeNext = useCallback(
     (recipeId: string) => makeNext.some((m) => m.recipeId === recipeId),
     [makeNext],
@@ -198,6 +238,8 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       pantry,
       addToPantry,
       removeFromPantry,
+      removePantryItems,
+      restorePantry,
       pastItems,
       expiry,
       setExpiry,
@@ -228,6 +270,8 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
       pantry,
       addToPantry,
       removeFromPantry,
+      removePantryItems,
+      restorePantry,
       pastItems,
       expiry,
       setExpiry,

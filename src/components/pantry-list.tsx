@@ -1,10 +1,15 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { AddBox } from '@/components/add-box';
 import { useItemSuggestions } from '@/components/item-suggestions';
-import { Button } from '@/components/ui';
+import { Toast, type ToastMessage } from '@/components/toast';
+import { Button, confirm } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { STORAGE_LABELS, STORAGES, type PantryStorage } from '@/lib/pantry-storage';
 import { useKitchen } from '@/store/kitchen';
@@ -18,7 +23,9 @@ type Filter = 'all' | PantryStorage;
  */
 export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
   const c = useTheme();
-  const { pantry, addToPantry, storageOf, pantryInfo } = useKitchen();
+  const { pantry, addToPantry, storageOf, pantryInfo, removePantryItems, restorePantry } =
+    useKitchen();
+  const [note, setNote] = useState<ToastMessage>();
   const [filter, setFilter] = useState<Filter>('all');
   const [text, setText] = useState('');
   const [message, setMessage] = useState<string>();
@@ -38,6 +45,36 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
     setMessage(added ? undefined : 'Already in your pantry.');
     setText('');
   };
+
+  // Swipe a row left to remove it; the message offers Undo.
+  const removeOne = (item: string) => {
+    const snap = removePantryItems([item]);
+    setNote({
+      title: `Removed ${item}`,
+      action: { label: 'Undo', onPress: () => restorePantry(snap) },
+    });
+  };
+
+  const removeAll = async () => {
+    const ok = await confirm(
+      'Remove everything?',
+      `All ${pantry.length} item${pantry.length === 1 ? '' : 's'} will be taken out of your pantry.`,
+      'Remove all',
+    );
+    if (!ok) return;
+    const snap = removePantryItems(pantry);
+    setNote({
+      title: 'Pantry emptied',
+      action: { label: 'Undo', onPress: () => restorePantry(snap) },
+    });
+  };
+
+  const headerRight = () =>
+    pantry.length ? (
+      <Pressable onPress={removeAll} hitSlop={8} accessibilityRole="button">
+        <Text style={[styles.headerButton, { color: c.accent }]}>Remove all</Text>
+      </Pressable>
+    ) : null;
 
   const tabs: { id: Filter; label: string }[] = [{ id: 'all', label: 'All' }, ...STORAGES];
 
@@ -91,6 +128,7 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.background }]}>
+      <Tabs.Screen options={{ headerRight }} />
       <FlatList
         data={shown}
         keyExtractor={(item) => item}
@@ -99,33 +137,46 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
           const info = pantryInfo[item];
           const where = storageOf(item);
           return (
-            <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
-              <Pressable
-                onPress={() =>
-                  router.push({ pathname: '/ingredient/[name]', params: { name: item } })
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`${item}${info?.amount ? `, ${info.amount}` : ''}, ${STORAGE_LABELS[where]}`}
-                accessibilityHint="Opens it, with recipes that use it"
-                style={styles.row}>
-                <View style={styles.flex}>
-                  <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-                    {item}
-                  </Text>
-                  {info?.level === 'low' ? (
-                    <Text style={[styles.small, styles.low, { color: c.accent }]}>Running low</Text>
-                  ) : null}
-                </View>
-                <View style={styles.right}>
-                  {info?.amount ? (
-                    <Text style={[styles.amount, { color: c.text }]}>{info.amount}</Text>
-                  ) : null}
-                  <Text style={[styles.small, { color: c.textSecondary }]}>
-                    {STORAGE_LABELS[where]}
-                  </Text>
-                </View>
-              </Pressable>
-            </View>
+            <ReanimatedSwipeable
+              key={item}
+              friction={1.5}
+              rightThreshold={60}
+              overshootRight={false}
+              containerStyle={styles.swipe}
+              onSwipeableOpen={() => removeOne(item)}
+              renderRightActions={(_progress, translation) => (
+                <RemoveAction translation={translation} />
+              )}>
+              <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/ingredient/[name]', params: { name: item } })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item}${info?.amount ? `, ${info.amount}` : ''}, ${STORAGE_LABELS[where]}`}
+                  accessibilityHint="Opens it, with recipes that use it"
+                  style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+                      {item}
+                    </Text>
+                    {info?.level === 'low' ? (
+                      <Text style={[styles.small, styles.low, { color: c.accent }]}>
+                        Running low
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.right}>
+                    {info?.amount ? (
+                      <Text style={[styles.amount, { color: c.text }]}>{info.amount}</Text>
+                    ) : null}
+                    <Text style={[styles.small, { color: c.textSecondary }]}>
+                      {STORAGE_LABELS[where]}
+                    </Text>
+                  </View>
+                </Pressable>
+              </View>
+            </ReanimatedSwipeable>
           );
         }}
         ListEmptyComponent={
@@ -136,7 +187,20 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
       />
+      <Toast message={note} onHide={() => setNote(undefined)} />
     </View>
+  );
+}
+
+/** The red Remove behind a row, shown only while it's being swiped (not at its round corners). */
+function RemoveAction({ translation }: { translation: SharedValue<number> }) {
+  const c = useTheme();
+  const style = useAnimatedStyle(() => ({ opacity: translation.value < -2 ? 1 : 0 }));
+  return (
+    <Animated.View style={[styles.removeAction, { backgroundColor: c.danger }, style]}>
+      <Ionicons name="trash-outline" size={20} color="#fff" />
+      <Text style={styles.removeActionText}>Remove</Text>
+    </Animated.View>
   );
 }
 
@@ -166,6 +230,17 @@ const styles = StyleSheet.create({
   count: { minWidth: 24, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999 },
   countText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16 },
+  headerButton: { fontSize: 16, fontWeight: '600', paddingHorizontal: Spacing.three },
+  swipe: { borderRadius: 16 },
+  removeAction: {
+    width: 96,
+    marginLeft: Spacing.two,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  removeActionText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

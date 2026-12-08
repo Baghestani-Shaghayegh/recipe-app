@@ -23,7 +23,7 @@ import { NutritionPanel } from '@/components/nutrition-panel';
 import { Chip, confirm } from '@/components/ui';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
-import { alwaysOnHand, pantryHas } from '@/lib/pantry';
+import { alwaysOnHand, isOptional, pantryHas } from '@/lib/pantry';
 import { splitIngredients } from '@/lib/shopping';
 import { dayName, MEAL_LABELS } from '@/lib/plan';
 import { recipeToText, sharedPayload } from '@/lib/share';
@@ -100,7 +100,9 @@ export default function RecipeDetailScreen() {
   // In the pantry (water counts once there's a pantry), or missing.
   const ingredientStatus = (name: string) =>
     pantry.length && (alwaysOnHand(name) || pantryHas(pantry, name)) ? 'have' : 'missing';
-  const haveCount = lines.filter((i) => ingredientStatus(i.name) === 'have').length;
+  // Optional ones ("to garnish") don't count towards having what you need.
+  const needed = lines.filter((i) => !isOptional(i));
+  const haveCount = needed.filter((i) => ingredientStatus(i.name) === 'have').length;
 
   const onShare = async () => {
     const message = recipeToText(recipe, { factor, servings, units });
@@ -330,8 +332,8 @@ export default function RecipeDetailScreen() {
               </Pressable>
             </View>
             <Text style={[styles.meta, { color: c.textSecondary }]}>
-              You have {haveCount} of {lines.length} ingredient
-              {lines.length === 1 ? '' : 's'}
+              You have {haveCount} of {needed.length} ingredient
+              {needed.length === 1 ? '' : 's'}
             </Text>
             {Features.unitSwitch ? (
               <View style={styles.unitRow}>
@@ -347,7 +349,11 @@ export default function RecipeDetailScreen() {
             ) : null}
             <View style={[styles.ingList, { backgroundColor: c.card, borderColor: c.border }]}>
               {lines.map((ing, i) => {
-                const text = scaleIngredientText(ing, factor, units);
+                // "(optional)" shows as its own label under the line.
+                const text = scaleIngredientText(ing, factor, units).replace(
+                  /\s*(?:\(\s*optional\s*\)|,\s*optional\b)/i,
+                  '',
+                );
                 // Matched by name, so it stays ticked when the servings change.
                 const name = (ing.name || text).toLowerCase();
                 const extra = extras.find((e) => {
@@ -369,6 +375,9 @@ export default function RecipeDetailScreen() {
                     ]}>
                     <View style={styles.flex}>
                       <Text style={[styles.body, { color: c.text }]}>{text}</Text>
+                      {isOptional(ing) ? (
+                        <Text style={[styles.ingNote, { color: c.textSecondary }]}>Optional</Text>
+                      ) : null}
                       {listed ? (
                         <Text style={[styles.ingNote, { color: c.accent }]}>On shopping list</Text>
                       ) : null}

@@ -1,5 +1,5 @@
 import type { Ingredient } from './ingredients';
-import { alwaysOnHand, pantryHas } from './pantry';
+import { alwaysOnHand, isOptional, pantryHas } from './pantry';
 import type { Recipe } from './recipe';
 import { splitIngredients } from './shopping';
 
@@ -13,7 +13,8 @@ export function matchRecipe(recipe: Recipe, pantry: string[]): RecipeMatch {
   const have: Ingredient[] = [];
   const missing: Ingredient[] = [];
   for (const ing of splitIngredients(recipe.ingredients)) {
-    if (alwaysOnHand(ing.name)) continue;
+    // Water, and things you can leave out, don't stop you cooking it.
+    if (alwaysOnHand(ing.name) || isOptional(ing)) continue;
     (pantryHas(pantry, ing.name) ? have : missing).push(ing);
   }
   return { recipe, have, missing };

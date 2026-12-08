@@ -277,3 +277,16 @@ test('splits every kind of ingredient list into one line per thing', () => {
     ['garlic', 'paprika', 'pepper'],
   );
 });
+
+test('optional ingredients still go on the shopping list', () => {
+  const r = recipe('Omelette', '3 eggs\n2 tbsp parsley and chives (optional)');
+  assert.deepEqual(
+    buildShoppingList([r], ['eggs']).map((i) => i.name),
+    ['parsley', 'chives'],
+  );
+  assert.ok(
+    splitIngredients(r.ingredients)
+      .slice(1)
+      .every((i) => i.optional),
+  );
+});

@@ -5,6 +5,8 @@ export type Ingredient = {
   unit?: string;
   /** The ingredient itself, e.g. "flour". Used for search and (later) pantry matching. */
   name: string;
+  /** Set on lines split from an optional one ("parsley and chives, optional"). Not saved. */
+  optional?: boolean;
 };
 
 const UNICODE_FRACTIONS: Record<string, number> = {

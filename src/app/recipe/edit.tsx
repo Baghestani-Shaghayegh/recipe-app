@@ -306,7 +306,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
 
         <Field
           label="Ingredients"
-          hint="One per line, like “2 cups flour”"
+          hint="One per line, like “2 cups flour”. Add “(optional)” to anything you can leave out"
           value={ingredients}
           onChangeText={setIngredients}
           multiline

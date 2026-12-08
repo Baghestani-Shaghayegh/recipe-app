@@ -87,6 +87,17 @@ export function normalizeWords(name: string, { keepPlurals = false } = {}): stri
     .map((w) => (keepPlurals ? w : singular(w)));
 }
 
+const OPTIONAL =
+  /\b(?:optional|to garnish|for garnish|garnish|to serve|for serving|if you like|if desired)\b/i;
+
+/**
+ * Nice to have, but you can cook without it: "(optional)", "to garnish", "for serving". It still
+ * goes on the shopping list; it just doesn't count against cooking the recipe.
+ */
+export function isOptional(ing: { text: string; optional?: boolean }): boolean {
+  return !!ing.optional || OPTIONAL.test(ing.text);
+}
+
 // Never needs buying or keeping in the pantry.
 const ON_HAND = new Set(['water', 'ice']);
 const ON_HAND_EXTRA = new Set([

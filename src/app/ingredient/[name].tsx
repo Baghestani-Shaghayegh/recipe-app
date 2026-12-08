@@ -8,7 +8,7 @@ import { Toast, type ToastMessage } from '@/components/toast';
 import { Chip, confirm, Segmented } from '@/components/ui';
 import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
 import { guessSection, SECTION_LABELS } from '@/lib/foods';
-import { alwaysOnHand, pantryHas } from '@/lib/pantry';
+import { alwaysOnHand, isOptional, pantryHas } from '@/lib/pantry';
 import { splitIngredients } from '@/lib/shopping';
 import { STORAGE_LABELS, STORAGES } from '@/lib/pantry-storage';
 import { useKitchen } from '@/store/kitchen';
@@ -44,11 +44,14 @@ export default function IngredientScreen() {
     return recipes
       .map((recipe) => ({ recipe, lines: splitIngredients(recipe.ingredients) }))
       .filter(({ lines }) => lines.some((ing) => pantryHas([item], ing.name)))
-      .map(({ recipe, lines }) => ({
-        recipe,
-        have: lines.filter((ing) => have(ing.name)).length,
-        total: lines.length,
-      }))
+      .map(({ recipe, lines }) => {
+        const needed = lines.filter((ing) => !isOptional(ing));
+        return {
+          recipe,
+          have: needed.filter((ing) => have(ing.name)).length,
+          total: needed.length,
+        };
+      })
       .sort(
         (a, b) =>
           b.have / b.total - a.have / a.total || a.recipe.title.localeCompare(b.recipe.title),

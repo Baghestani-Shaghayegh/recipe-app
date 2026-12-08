@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { parseIngredientList } from '../src/lib/ingredients.ts';
 import {
   alwaysOnHand,
+  isOptional,
   isStaple,
   newPantryItems,
   normalizeWords,
@@ -136,4 +137,19 @@ test('recommend does not suggest recipes you have nothing for', () => {
 
 test('new pantry items: split, trim, lowercase, no duplicates', () => {
   assert.deepEqual(newPantryItems(['eggs'], 'Egg, Milk ,\n rice, milk, ,'), ['milk', 'rice']);
+});
+
+test('optional ingredients never block a recipe', () => {
+  const omelette = recipe(
+    'Omelette',
+    '3 eggs\n2 tbsp parsley and chives (optional)\nbasil, to garnish\nlemon wedges, for serving',
+  );
+  const m = matchRecipe(omelette, ['eggs']);
+  assert.deepEqual(m.missing, []);
+  assert.deepEqual(
+    recommend([omelette], ['eggs']).ready.map((r) => r.recipe.title),
+    ['Omelette'],
+  );
+  assert.ok(isOptional({ text: 'chives', optional: true }));
+  assert.ok(!isOptional({ text: 'salt, to taste' }));
 });

@@ -1,7 +1,14 @@
 import { guessSection, SECTION_LABELS, type StoreSection } from './foods';
 import { parseIngredientList, type Ingredient } from './ingredients';
 import { findFood } from './nutrition';
-import { alwaysOnHand, DESCRIPTORS, isStaple, normalizeWords, pantryHas } from './pantry';
+import {
+  alwaysOnHand,
+  DESCRIPTORS,
+  isOptional,
+  isStaple,
+  normalizeWords,
+  pantryHas,
+} from './pantry';
 import type { Recipe } from './recipe';
 
 export type ShoppingItem = {
@@ -161,12 +168,13 @@ export function splitIngredients(ingredients: Ingredient[]): Ingredient[] {
     // "2 tbsp parsley and chives": one amount for all of them, shared out.
     const shared =
       parsed[0].amount !== undefined && parsed.slice(1).every((p) => p.amount === undefined);
+    const optional = isOptional(ing) || undefined;
     return parsed.map((p) => {
       const name = shoppingName(p.name) || p.name;
-      if (!shared) return { ...p, name, text: p.amount === undefined ? name : p.text };
+      if (!shared) return { ...p, name, text: p.amount === undefined ? name : p.text, optional };
       const amount = parsed[0].amount! / parsed.length;
       const unit = parsed[0].unit;
-      return { text: `${withUnit(amount, unit)} ${name}`, amount, unit, name };
+      return { text: `${withUnit(amount, unit)} ${name}`, amount, unit, name, optional };
     });
   });
 }

@@ -39,7 +39,7 @@ function sampleRecipes(): Recipe[] {
       prepMinutes: 5,
       cookMinutes: 5,
       ingredients: parseIngredientList(
-        '3 eggs\n1 tbsp butter\n2 tbsp chopped parsley and chives\nSalt and pepper',
+        '3 eggs\n1 tbsp butter\n2 tbsp chopped parsley and chives (optional)\nSalt and pepper',
       ),
       steps: [
         'Whisk the eggs with salt, pepper and most of the herbs.',

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { completeTyping, splitTyping, suggestItems } from '../src/lib/item-suggest.ts';
+import {
+  completeTyping,
+  everydayName,
+  splitTyping,
+  suggestItems,
+} from '../src/lib/item-suggest.ts';
 
 test('splits off the amount and earlier items', () => {
   assert.deepEqual(splitTyping('chi'), { before: '', amount: '', query: 'chi' });
@@ -38,4 +43,21 @@ test('suggests names, past ones first, skipping what you have', () => {
   assert.deepEqual(suggestItems('c', [foods]), []);
   assert.deepEqual(suggestItems('rice', [foods]), []);
   assert.deepEqual(suggestItems('xyz', [foods]), []);
+});
+
+test('food list names read like a shopping list', () => {
+  assert.equal(everydayName('chickpea'), 'chickpeas');
+  assert.equal(everydayName('chive'), 'chives');
+  assert.equal(everydayName('cherry tomato'), 'cherry tomatoes');
+  assert.equal(everydayName('blueberry'), 'blueberries');
+  assert.equal(everydayName('rice'), 'rice');
+  assert.equal(everydayName('egg white'), 'egg white');
+});
+
+test('singular and plural are one suggestion', () => {
+  assert.deepEqual(suggestItems('chi', [['chickpeas'], ['chickpea', 'chicken']]), [
+    'chickpeas',
+    'chicken',
+  ]);
+  assert.deepEqual(suggestItems('tom', [[], ['tomato']], ['tomatoes']), []);
 });

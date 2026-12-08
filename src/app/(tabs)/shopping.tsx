@@ -226,16 +226,18 @@ export default function ShoppingScreen() {
 
         {nothingPlanned ? (
           <View style={styles.empty}>
-            <Text style={[styles.emptyTitle, { color: c.text }]}>Your list is empty</Text>
+            <Text style={[styles.emptyTitle, { color: c.text }]}>Nothing to buy yet</Text>
             <Text style={[styles.emptyText, { color: c.textSecondary }]}>
               {Features.mealPlan
-                ? 'Plan your meals and tap Review on the Plan tab, or tap + next to an ingredient on a recipe. What you need shows up here, minus what’s already in your pantry.'
-                : 'Tap + next to an ingredient on a recipe, or Add all. What you need shows up here, minus what’s already in your pantry.'}
+                ? 'Plan meals, or tap + on a recipe’s ingredients.'
+                : 'Tap + on a recipe’s ingredients.'}
             </Text>
             <Button
-              label="Find something to cook"
+              label={Features.mealPlan ? 'Plan meals' : 'Find something to cook'}
               variant="secondary"
-              onPress={() => router.navigate(Features.cookTab ? '/cook' : '/')}
+              onPress={() =>
+                router.navigate(Features.mealPlan ? '/plan' : Features.cookTab ? '/cook' : '/')
+              }
             />
           </View>
         ) : null}

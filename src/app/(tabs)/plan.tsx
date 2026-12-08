@@ -35,6 +35,9 @@ const BAR_SPACE = 96;
 // iOS can't open the next sheet until the menu has closed.
 const afterMenu = (run: () => void) => setTimeout(run, Platform.OS === 'ios' ? 350 : 0);
 
+/** The Meal prep strip on a meal card: recipes that make 2+ servings, or a batch already planned. */
+const hasPrepStrip = (recipe: Recipe, batch: unknown) => !!batch || (recipe.servings ?? 1) >= 2;
+
 const short = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 /** Pick a day at the top, then plan its breakfast, lunch and dinner. */
@@ -92,14 +95,26 @@ export default function PlanScreen() {
     });
   };
   // The same for every meal, leftovers included. A batch is finished from its meal prep sheet.
-  const menuActions = (meal: Meal): SheetAction[] => {
+  const menuActions = (meal: Meal, recipe: Recipe): SheetAction[] => {
     const close = (run: () => void) => () => {
       setMenu(undefined);
       run();
     };
-    // Opening the recipe is a tap on the card, and meal prep is the tag on it.
+    // Opening the recipe is a tap on the card. Meal prep is the strip on bigger recipes,
+    // and here for the rest (unless it's leftovers).
+    const prepHere =
+      !hasPrepStrip(recipe, cookingBatch(batches, plan, day, meal)) &&
+      !leftoverBatch(batches, plan, day, meal);
     return [
       { label: 'Choose another recipe', onPress: close(() => pick(meal)) },
+      ...(prepHere
+        ? [
+            {
+              label: 'Meal prep',
+              onPress: close(() => afterMenu(() => setPrep({ day, meal, recipe }))),
+            },
+          ]
+        : []),
       {
         label: `Remove from ${MEAL_LABELS[meal].toLowerCase()}`,
         danger: true,
@@ -225,7 +240,11 @@ export default function PlanScreen() {
               }
               onPress={() => openRecipe(recipe, meal)}
               onMenu={() => setMenu({ meal, recipe })}
-              onPrep={leftover ? undefined : () => setPrep({ day, meal, recipe, batch: cook })}
+              onPrep={
+                leftover || !hasPrepStrip(recipe, cook)
+                  ? undefined
+                  : () => setPrep({ day, meal, recipe, batch: cook })
+              }
             />
           ) : (
             <MealCard key={meal} meal={meal} onPress={() => pick(meal)} />
@@ -238,7 +257,7 @@ export default function PlanScreen() {
       <ActionSheet
         visible={!!menu}
         onClose={() => setMenu(undefined)}
-        actions={menu ? menuActions(menu.meal) : []}
+        actions={menu ? menuActions(menu.meal, menu.recipe) : []}
       />
       {prep ? (
         <MealPrepSheet
@@ -376,7 +395,9 @@ function MealCard({
             {cooking
               ? prep.left < 0
                 ? `${-prep.left} short ›`
-                : `${prep.left} left ›`
+                : prep.left === 0
+                  ? 'No leftovers ›'
+                  : `${prep.left} left ›`
               : 'Cook once, eat again ›'}
           </Text>
         </Pressable>

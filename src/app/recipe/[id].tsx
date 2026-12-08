@@ -332,7 +332,7 @@ export default function RecipeDetailScreen() {
               </Pressable>
             </View>
             <Text style={[styles.meta, { color: c.textSecondary }]}>
-              You have {haveCount} of {needed.length} ingredient
+              You have {haveCount} of {needed.length} main ingredient
               {needed.length === 1 ? '' : 's'}
             </Text>
             {Features.unitSwitch ? (
@@ -476,9 +476,7 @@ export default function RecipeDetailScreen() {
                 accessibilityLabel={`Cooking for ${servings}`}>
                 Cooking for:
               </Text>
-              <Text style={[styles.servings, { color: c.text }]}>
-                {String(servings).padStart(2, '0')}
-              </Text>
+              <Text style={[styles.servings, { color: c.text }]}>{servings}</Text>
               <Pressable
                 onPress={() => setChosenServings(Math.min(MAX_SERVINGS, servings + 1))}
                 disabled={servings >= MAX_SERVINGS}

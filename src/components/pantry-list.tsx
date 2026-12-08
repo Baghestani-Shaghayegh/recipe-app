@@ -181,7 +181,9 @@ export function PantryList({ onSeeRecipes }: { onSeeRecipes?: () => void }) {
         }}
         ListEmptyComponent={
           <Text style={[styles.empty, { color: c.textSecondary }]}>
-            {pantry.length ? 'Nothing here yet.' : 'Your pantry is empty.'}
+            {pantry.length
+              ? 'Nothing here yet.'
+              : 'Your pantry is empty.\nAdd what you have at home, e.g. eggs, rice, 2 kg chicken.'}
           </Text>
         }
         contentContainerStyle={styles.list}

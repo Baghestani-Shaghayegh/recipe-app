@@ -18,6 +18,7 @@ import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { alwaysOnHand, pantryHas } from '@/lib/pantry';
 import { splitIngredients } from '@/lib/shopping';
 import { scaleFactor, scaleIngredientText } from '@/lib/scale';
+import { stepIngredients } from '@/lib/step-ingredients';
 import { findTimers, formatClock } from '@/lib/timers';
 import { convertTemperatures, type UnitSystem } from '@/lib/units';
 import { useKitchen } from '@/store/kitchen';
@@ -78,6 +79,7 @@ export default function CookScreen() {
   const steps = recipe.steps;
   const last = steps.length - 1;
   const stepTimers = steps[step] ? findTimers(steps[step]) : [];
+  const stepUses = steps[step] ? stepIngredients(steps[step], recipe.ingredients) : [];
   const factor = scaleFactor(recipe.servings, servings ? Number(servings) : undefined);
 
   const startTimer = (label: string, seconds: number) => {
@@ -131,6 +133,15 @@ export default function CookScreen() {
             <Text style={[styles.step, { color: c.text }]}>
               {convertTemperatures(steps[step], system)}
             </Text>
+            {stepUses.length ? (
+              <View style={[styles.uses, { backgroundColor: c.card, borderColor: c.border }]}>
+                {stepUses.map((ing, i) => (
+                  <Text key={i} style={[styles.ingredient, { color: c.text }]}>
+                    • {scaleIngredientText(ing, factor, system)}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
             {stepTimers.length ? (
               <View style={styles.timerButtons}>
                 {stepTimers.map((t) => (
@@ -219,6 +230,7 @@ const styles = StyleSheet.create({
   step: { fontSize: 28, lineHeight: 38, fontWeight: '500' },
   timerButtons: { gap: Spacing.two },
   ingredients: { gap: Spacing.two, marginTop: Spacing.three },
+  uses: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.one },
   toggle: { fontSize: 15, fontWeight: '600' },
   ingredient: { fontSize: 18, lineHeight: 26 },
   timers: { borderTopWidth: 1, padding: Spacing.three, gap: Spacing.two },

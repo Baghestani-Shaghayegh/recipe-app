@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from 'react';
 
 import { FOODS } from '@/lib/foods';
-import { suggestItems } from '@/lib/item-suggest';
+import { everydayName, suggestItems } from '@/lib/item-suggest';
 import { shoppingName } from '@/lib/shopping';
 import { useKitchen } from '@/store/kitchen';
 import { useRecipes } from '@/store/recipes';
 
-const FOOD_NAMES = FOODS.flatMap((f) => f.names);
+const FOOD_NAMES = FOODS.flatMap((f) => f.names.map(everydayName));
 
 /**
  * Suggestions for an add box: things you've had in the pantry before, then your recipes'

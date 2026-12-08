@@ -58,7 +58,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="index"
-        options={{ title: 'My Recipes', tabBarLabel: 'Recipes', tabBarIcon: icon('book-outline') }}
+        options={{ title: 'Recipes', tabBarLabel: 'Recipes', tabBarIcon: icon('book-outline') }}
       />
       <Tabs.Screen
         name="cook"
@@ -80,7 +80,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="pantry"
-        options={{ title: 'My pantry', tabBarLabel: 'Pantry', tabBarIcon: icon('basket-outline') }}
+        options={{ title: 'Pantry', tabBarLabel: 'Pantry', tabBarIcon: icon('basket-outline') }}
       />
       <Tabs.Screen
         name="shopping"

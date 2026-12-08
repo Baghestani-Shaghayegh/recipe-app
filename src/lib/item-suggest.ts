@@ -28,6 +28,25 @@ export function completeTyping(text: string, name: string): string {
   return `${before}${amount}${name}`;
 }
 
+// Foods you'd usually say in the plural: "chickpeas", not "chickpea".
+const SAID_PLURAL =
+  /(?:^|\s)(?:egg|yolk|tomato|potato|onion|shallot|scallion|carrot|chive|chickpea|bean|lentil|pea|olive|caper|mushroom|apple|banana|grape|cherry|\w*berry|almond|walnut|cashew|peanut|pistachio|hazelnut|pecan|raisin|date|oat|noodle|sprout|chili|chilli|pepper flake|crouton|tortilla|cracker)$/;
+
+/** A food list name as you'd write it on a list: "chickpea" -> "chickpeas", "rice" stays. */
+export function everydayName(name: string): string {
+  if (!SAID_PLURAL.test(name)) return name;
+  if (name.endsWith('berry') || name.endsWith('cherry')) return name.slice(0, -1) + 'ies';
+  if (/(?:tomato|potato)$/.test(name)) return name + 'es';
+  return name + 's';
+}
+
+/** "Tomatoes" and "tomato" are the same suggestion. */
+const sameKey = (name: string) =>
+  name
+    .replace(/ies$/, 'y')
+    .replace(/(?:tomato|potato)es$/, (m) => m.slice(0, -2))
+    .replace(/s$/, '');
+
 const clean = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /**
@@ -46,15 +65,16 @@ export function suggestItems(
   if (query.length < 2) return [];
   const skip = new Set(exclude.map(clean));
   skip.add(query);
+  for (const s of [...skip]) skip.add(sameKey(s));
   const seen = new Set<string>();
   const found: { name: string; rank: number[] }[] = [];
   sources.forEach((source, i) => {
     for (const raw of source) {
       const name = clean(raw);
-      if (!name || seen.has(name) || skip.has(name)) continue;
+      if (!name || seen.has(sameKey(name)) || skip.has(name) || skip.has(sameKey(name))) continue;
       const starts = name.startsWith(query);
       if (!starts && !name.split(/[\s-]/).some((w) => w.startsWith(query))) continue;
-      seen.add(name);
+      seen.add(sameKey(name));
       found.push({ name, rank: [i === 0 ? 0 : 1, starts ? 0 : 1, name.length] });
     }
   });

@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Segmented } from '@/components/ui';
-import { Spacing, useTheme } from '@/constants/theme';
+import { Colors, Spacing, useTheme } from '@/constants/theme';
 import { SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
 import { dateKey, leftoverBatch, plannedMeals, shopRangeDays, type ShopRange } from '@/lib/plan';
 import {
@@ -19,6 +19,9 @@ import { useKitchen } from '@/store/kitchen';
 import { usePlan } from '@/store/plan';
 import { useRecipes } from '@/store/recipes';
 import { useShopping } from '@/store/shopping';
+
+/** The bar stays dark in both themes, so its text is always light. */
+const BAR_TEXT = Colors.dark.text;
 
 const RANGE_LABELS: Record<ShopRange, string> = {
   today: 'Today',
@@ -90,15 +93,11 @@ export function PlanShoppingBar({ week, today }: { week: string[]; today: string
 
   return (
     <>
-      <View style={[styles.bar, { backgroundColor: c.text }]}>
-        <Ionicons
-          name={added ? 'checkmark-circle' : 'cart-outline'}
-          size={24}
-          color={c.background}
-        />
+      <View style={[styles.bar, { backgroundColor: c.toast }]}>
+        <Ionicons name={added ? 'checkmark-circle' : 'cart-outline'} size={24} color={BAR_TEXT} />
         <View style={styles.flex}>
-          <Text style={[styles.barTitle, { color: c.background }]} numberOfLines={1}>
-            {note ?? `Missing ${missing} ingredient${missing === 1 ? '' : 's'}`}
+          <Text style={[styles.barTitle, { color: BAR_TEXT }]} numberOfLines={1}>
+            {note ?? `Shop for ${missing} item${missing === 1 ? '' : 's'}`}
           </Text>
         </View>
         <Pressable

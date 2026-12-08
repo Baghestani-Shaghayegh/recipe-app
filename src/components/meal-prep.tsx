@@ -52,7 +52,9 @@ export function Bowls({
         </Text>
         {
           <View style={[styles.pill, { backgroundColor: short ? c.danger : c.prep }]}>
-            <Text style={styles.pillText}>{short ? `${-left} short` : `${left} left`}</Text>
+            <Text style={styles.pillText}>
+              {short ? `${-left} short` : left === 0 ? 'No leftovers' : `${left} left`}
+            </Text>
           </View>
         }
       </View>
@@ -394,6 +396,11 @@ export function MealPrepSheet({
               </View>
             ))}
           </View>
+          {full ? (
+            <Text style={[styles.hint, { color: c.textSecondary }]}>
+              Add servings to cook to eat it on more meals.
+            </Text>
+          ) : null}
 
           <Bowls title={recipe.title} servings={servings} used={used} />
 
@@ -571,6 +578,7 @@ const styles = StyleSheet.create({
   keepChange: { height: 36, justifyContent: 'center' },
   keepChangeText: { fontSize: 16, fontWeight: '600' },
   gridTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, marginTop: Spacing.one },
+  hint: { fontSize: 13, marginTop: -Spacing.one },
   grid: { gap: 4 },
   gridRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rowLabel: { width: 64, fontSize: 12, fontWeight: '600' },

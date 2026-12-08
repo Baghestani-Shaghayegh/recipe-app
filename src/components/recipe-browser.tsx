@@ -64,16 +64,15 @@ export function RecipeBrowser({
   const pantryEmpty = matchPantry && !pantry.length;
 
   const tagOptions = useMemo(() => allTags(recipes), [recipes]);
-  const { visible, missing } = useMemo(() => {
-    const found = filterRecipes(recipes, {
-      query,
-      category,
-      maxMinutes,
-      tags,
-      favoritesOnly,
-      diets,
-    });
-    if (!matchPantry) return { visible: found, missing: undefined };
+  const pickCategory = pick?.category;
+  const { visible, missing, anyMeal } = useMemo(() => {
+    const filters = { query, maxMinutes, tags, favoritesOnly, diets };
+    let found = filterRecipes(recipes, { ...filters, category });
+    // Choosing a recipe for a meal with none in that category: offer every recipe instead.
+    const anyMeal =
+      !!pickCategory && category === pickCategory && !found.length && recipes.length > 0;
+    if (anyMeal) found = filterRecipes(recipes, filters);
+    if (!matchPantry) return { visible: found, missing: undefined, anyMeal };
     const { ready, almost } = recommend(found, pantry);
     return {
       visible: [...ready, ...almost].map((m) => m.recipe),
@@ -81,8 +80,20 @@ export function RecipeBrowser({
       missing: new Map(
         [...ready, ...almost].map((m) => [m.recipe.id, m.missing.map((i) => shoppingName(i.name))]),
       ),
+      anyMeal,
     };
-  }, [recipes, query, category, maxMinutes, tags, favoritesOnly, diets, matchPantry, pantry]);
+  }, [
+    recipes,
+    query,
+    category,
+    maxMinutes,
+    tags,
+    favoritesOnly,
+    diets,
+    matchPantry,
+    pantry,
+    pickCategory,
+  ]);
   const filterGroups: FilterGroup[] = [
     categoryGroup(category, setCategory),
     timeGroup(maxMinutes, setMaxMinutes),
@@ -135,6 +146,12 @@ export function RecipeBrowser({
         <Text style={[styles.bannerText, { color: c.textSecondary }]}>{pick.banner}</Text>
       ) : null}
       {pick?.header}
+      {anyMeal ? (
+        <Text style={[styles.bannerText, { color: c.textSecondary }]}>
+          No {pick?.category?.toLowerCase()} recipes yet. Pick any recipe for{' '}
+          {pick?.category?.toLowerCase()}.
+        </Text>
+      ) : null}
       <TextInput
         value={query}
         onChangeText={setQuery}
@@ -236,16 +253,14 @@ export function RecipeBrowser({
   );
 }
 
-/** Under a card in Match my pantry: "✓ Ready to cook" or "2 ingredients missing". */
+/** Under a card in Ready to cook: "✓ Ready to cook" or "Almost: 1 missing". */
 function PantryLine({ missing }: { missing: string[] }) {
   const c = useTheme();
   return (
     <Text
-      style={[styles.pantryLine, { color: missing.length ? c.danger : c.accent }]}
+      style={[styles.pantryLine, { color: missing.length ? c.accent : c.success }]}
       numberOfLines={2}>
-      {missing.length
-        ? `${missing.length} ingredient${missing.length === 1 ? '' : 's'} missing`
-        : '✓ Ready to cook'}
+      {missing.length ? `Almost: ${missing.length} missing` : '✓ Ready to cook'}
     </Text>
   );
 }

@@ -157,7 +157,19 @@ export default function IngredientScreen() {
           <View style={styles.stats}>
             <View style={[styles.stat, { borderLeftColor: c.border }]}>
               <Text style={[styles.statLabel, { color: c.textSecondary }]}>Amount</Text>
-              <Text style={[styles.statValue, { color: c.text }]}>{info?.amount ?? '—'}</Text>
+              {info?.amount ? (
+                <Text style={[styles.statValue, { color: c.text }]}>{info.amount}</Text>
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    setDraft('');
+                    setEditing(true);
+                  }}
+                  accessibilityRole="button"
+                  hitSlop={8}>
+                  <Text style={[styles.statValue, { color: c.accent }]}>Add amount</Text>
+                </Pressable>
+              )}
             </View>
           </View>
 

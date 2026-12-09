@@ -364,20 +364,20 @@ function MealCard({
             </View>
           ) : null}
         </View>
-        {onMenu ? (
-          <Pressable
-            onPress={onMenu}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={`More for ${MEAL_LABELS[meal].toLowerCase()}`}
-            // Top right of the card.
-            style={styles.more}>
-            <Ionicons name="ellipsis-horizontal" size={22} color={c.textSecondary} />
-          </Pressable>
-        ) : (
-          <Ionicons name="chevron-forward" size={20} color={c.textSecondary} />
-        )}
+        {onMenu ? null : <Ionicons name="chevron-forward" size={20} color={c.textSecondary} />}
       </Pressable>
+      {onMenu ? (
+        // Beside the card's button, not inside it: a button can't hold another button.
+        <Pressable
+          onPress={onMenu}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`More for ${MEAL_LABELS[meal].toLowerCase()}`}
+          // Top right of the card.
+          style={styles.more}>
+          <Ionicons name="ellipsis-horizontal" size={22} color={c.textSecondary} />
+        </Pressable>
+      ) : null}
       {onPrep ? (
         <Pressable
           onPress={onPrep}

@@ -35,3 +35,29 @@ test('a step matches one part of "x and y"', () => {
 test('a step without ingredients lists none', () => {
   assert.deepEqual(names('Serve right away.'), []);
 });
+
+test('"the herbs" lists the herb ingredients', () => {
+  assert.deepEqual(names('Whisk the eggs with salt, pepper and most of the herbs.'), [
+    '3 eggs',
+    '2 tbsp chopped parsley and chives (optional)',
+    'Salt and pepper',
+  ]);
+});
+
+test('"the spices" lists the spices', () => {
+  const spiced = ['1 tsp ground cumin', '1 tsp smoked paprika', '1 onion'].map(parseIngredientLine);
+  assert.deepEqual(
+    stepIngredients('Add the spices and fry for a minute.', spiced).map((i) => i.text),
+    ['1 tsp ground cumin', '1 tsp smoked paprika'],
+  );
+});
+
+test('"the vegetables" skips canned things', () => {
+  const chili = ['1 onion', '1 red bell pepper', '2 cans chopped tomatoes'].map(
+    parseIngredientLine,
+  );
+  assert.deepEqual(
+    stepIngredients('Add the vegetables and cook for 5 minutes.', chili).map((i) => i.text),
+    ['1 onion', '1 red bell pepper'],
+  );
+});

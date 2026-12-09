@@ -153,3 +153,19 @@ test('optional ingredients never block a recipe', () => {
   assert.ok(isOptional({ text: 'chives', optional: true }));
   assert.ok(!isOptional({ text: 'salt, to taste' }));
 });
+
+test('black pepper and bell peppers are different foods', () => {
+  assert.equal(pantryHas(['pepper'], 'red bell pepper'), false);
+  assert.equal(pantryHas(['red bell pepper'], 'pepper'), false);
+  assert.equal(pantryHas(['black pepper'], 'freshly ground black pepper'), true);
+  assert.equal(pantryHas(['peppers'], 'bell peppers'), false);
+  assert.equal(pantryHas(['bell peppers'], 'red bell pepper'), true);
+});
+
+test('a word in front can make it another food', () => {
+  assert.equal(pantryHas(['sour cream'], 'heavy cream'), false);
+  assert.equal(pantryHas(['cream'], 'sour cream'), false);
+  assert.equal(pantryHas(['coconut milk'], 'milk'), false);
+  assert.equal(pantryHas(['peanut butter'], 'butter'), false);
+  assert.equal(pantryHas(['butter'], 'unsalted butter'), true);
+});

@@ -8,7 +8,12 @@ import { formatAmount } from '@/lib/shopping';
 
 import { usePersistedState } from './persisted';
 
-export type MakeNextItem = { recipeId: string; addedAt: number };
+export type MakeNextItem = {
+  recipeId: string;
+  addedAt: number;
+  /** "Cooking for" on the recipe page when it was added; the shopping list buys for this many. */
+  servings?: number;
+};
 /** How much is left, roughly: no amounts to type, just a tap. */
 export type StockLevel = 'plenty' | 'low';
 export type PantryInfo = { added: number; amount?: string; level?: StockLevel };
@@ -47,7 +52,7 @@ type KitchenContextValue = {
 
   makeNext: MakeNextItem[];
   isInMakeNext: (recipeId: string) => boolean;
-  toggleMakeNext: (recipeId: string) => void;
+  toggleMakeNext: (recipeId: string, servings?: number) => void;
   moveMakeNext: (recipeId: string, delta: -1 | 1) => void;
 
   cooked: CookedEntry[];
@@ -159,10 +164,10 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
     (item: string) => {
       setPantry((prev) => prev.filter((p) => p !== item));
       setExpiry(item, undefined);
-      setStorageState(({ [item]: _old, ...rest }) => rest);
+      // Where it was kept is remembered, so it goes back there next time it's bought.
       setInfo(({ [item]: _gone, ...rest }) => rest);
     },
-    [setPantry, setExpiry, setStorageState, setInfo],
+    [setPantry, setExpiry, setInfo],
   );
 
   const removePantryItems = useCallback(
@@ -179,11 +184,10 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
         Object.fromEntries(Object.entries(rec).filter(([k]) => !gone.has(k)));
       setPantry((prev) => prev.filter((p) => !gone.has(p)));
       setInfo(keep);
-      setStorageState(keep);
       setExpiryState(keep);
       return snapshot;
     },
-    [pantry, pantryInfo, storage, setPantry, setInfo, setStorageState, setExpiryState],
+    [pantry, pantryInfo, storage, setPantry, setInfo, setExpiryState],
   );
 
   const restorePantry = useCallback(
@@ -201,11 +205,11 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleMakeNext = useCallback(
-    (recipeId: string) =>
+    (recipeId: string, servings?: number) =>
       setMakeNext((prev) =>
         prev.some((m) => m.recipeId === recipeId)
           ? prev.filter((m) => m.recipeId !== recipeId)
-          : [...prev, { recipeId, addedAt: Date.now() }],
+          : [...prev, { recipeId, addedAt: Date.now(), servings }],
       ),
     [setMakeNext],
   );

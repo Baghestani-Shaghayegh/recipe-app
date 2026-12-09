@@ -50,7 +50,7 @@ const SECTION_WORDS: [StoreSection, RegExp][] = [
   ['Bakery', /\b(bread|bun|roll|baguette|tortilla|wrap|pita|pitta|naan|lavash|bagel|croissant)/],
   [
     'Produce',
-    /\b(lettuce|spinach|kale|rocket|arugula|cabbage|cucumber|zucchini|courgette|eggplant|aubergine|mushroom|avocado|lemon|lime|orange|apple|pear|banana|berr|grape|mango|pineapple|melon|peach|plum|cherr|pomegranate|carrot|celery|leek|onion|shallot|garlic|ginger|potato|squash|pumpkin|beetroot|radish|pepper|chili|chilli|tomato|corn|pea|bean sprout|broccoli|cauliflower|asparagus|herb|parsley|coriander|cilantro|mint|basil|dill|chive|fenugreek|tarragon)/,
+    /\b(lettuce|spinach|kale|rocket|arugula|cabbage|cucumber|zucchini|courgette|eggplant|aubergine|mushroom|avocado|lemon|lime|orange|apple|pear|banana|\w*berr|grape|mango|pineapple|melon|peach|plum|cherr|pomegranate|carrot|celery|leek|onion|shallot|garlic|ginger|potato|squash|pumpkin|beetroot|radish|pepper|chili|chilli|tomato|corn|pea|bean sprout|broccoli|cauliflower|asparagus|herb|parsley|coriander|cilantro|mint|basil|dill|chive|fenugreek|tarragon)/,
   ],
   [
     'Pantry',

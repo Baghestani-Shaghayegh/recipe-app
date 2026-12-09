@@ -4,6 +4,7 @@ import {
   afterMealChange,
   finishBatch as finishPlanBatch,
   normalizePlan,
+  repeatWeek as repeatPlanWeek,
   saveBatch as savePlanBatch,
   setMeal as setPlanMeal,
   type Batch,
@@ -22,6 +23,8 @@ type PlanContextValue = {
   /** Meal prep batches: cooked once, eaten again on other meals. */
   batches: Batch[];
   saveBatch: (batch: Batch) => void;
+  /** Copies the meals and meal prep of `from` onto `to`; returns how many were added and an undo. */
+  repeatWeek: (from: string[], to: string[]) => { count: number; undo: () => void };
   /** The batch ran out: its leftover meals from today on are freed up. */
   finishBatch: (id: string, today: string) => void;
   /** mealKey()s of planned meals whose ingredients are already on the shopping list. */
@@ -67,6 +70,29 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     [plan, batches, setSavedPlan, setBatches],
   );
 
+  const repeatWeek = useCallback(
+    (from: string[], to: string[]) => {
+      const before = { plan, batches };
+      const next = repeatPlanWeek(
+        plan,
+        batches,
+        from,
+        to,
+        () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      );
+      setSavedPlan(next.plan);
+      setBatches(next.batches);
+      return {
+        count: next.count,
+        undo: () => {
+          setSavedPlan(before.plan);
+          setBatches(before.batches);
+        },
+      };
+    },
+    [plan, batches, setSavedPlan, setBatches],
+  );
+
   const finishBatch = useCallback(
     (id: string, today: string) => {
       const next = finishPlanBatch(plan, batches, id, today);
@@ -93,6 +119,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       setMeal,
       batches,
       saveBatch,
+      repeatWeek,
       finishBatch,
       shopped,
       markShopped,
@@ -109,6 +136,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       setMeal,
       batches,
       saveBatch,
+      repeatWeek,
       finishBatch,
       shopped,
       markShopped,

@@ -312,7 +312,7 @@ export default function RecipeDetailScreen() {
             <View style={styles.sectionHead}>
               <Text style={[styles.heading, { color: c.text }]}>Ingredients</Text>
               <Pressable
-                onPress={() => toggleMakeNext(recipe.id)}
+                onPress={() => toggleMakeNext(recipe.id, servings)}
                 accessibilityRole="button"
                 accessibilityLabel={
                   inMakeNext ? 'Remove all from shopping list' : 'Add all to shopping list'

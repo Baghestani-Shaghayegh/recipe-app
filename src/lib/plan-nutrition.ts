@@ -3,7 +3,15 @@ import { plannedMeals, type MealPlan } from './plan';
 import type { Recipe } from './recipe';
 
 /** Daily targets. Any can be left out. */
-export type Goals = { kcal?: number; protein?: number; carbs?: number; fat?: number };
+export type Goals = {
+  kcal?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  /** Show a Snack meal on each day of the plan. */
+  snacks?: boolean;
+};
+type Amounts = Required<Omit<Goals, 'snacks'>>;
 
 /**
  * Used for any goal that isn't set: the US FDA Daily Values on nutrition labels (adults and
@@ -11,10 +19,10 @@ export type Goals = { kcal?: number; protein?: number; carbs?: number; fat?: num
  * amounts, not personal advice; needs depend on age, size and activity (protein's RDA is
  * 0.8 g per kg of body weight), which is why each can be changed.
  */
-export const TYPICAL_GOALS: Required<Goals> = { kcal: 2000, protein: 50, carbs: 275, fat: 78 };
+export const TYPICAL_GOALS: Amounts = { kcal: 2000, protein: 50, carbs: 275, fat: 78 };
 
 /** The goals with typical amounts filled in where none is set. */
-export function dailyGoals(goals: Goals): Required<Goals> {
+export function dailyGoals(goals: Goals): Amounts {
   return {
     kcal: goals.kcal || TYPICAL_GOALS.kcal,
     protein: goals.protein || TYPICAL_GOALS.protein,

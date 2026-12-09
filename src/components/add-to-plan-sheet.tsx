@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Spacing, useTheme } from '@/constants/theme';
-import { addDays, dateKey, MEAL_LABELS, MEALS, type Meal } from '@/lib/plan';
+import { addDays, dateKey, MEAL_LABELS, shownMeals, type Meal } from '@/lib/plan';
 import type { Recipe } from '@/lib/recipe';
 import { usePlan } from '@/store/plan';
 import { useRecipes } from '@/store/recipes';
@@ -32,7 +32,7 @@ export function AddToPlanSheet({
   onPlanned: (day: string, meal: Meal) => void;
 }) {
   const c = useTheme();
-  const { plan, setMeal } = usePlan();
+  const { plan, setMeal, goals } = usePlan();
   const { recipes } = useRecipes();
   const [day, setDay] = useState(() => dateKey(new Date()));
   const today = new Date();
@@ -74,7 +74,7 @@ export function AddToPlanSheet({
             })}
           </ScrollView>
 
-          {MEALS.map((meal) => {
+          {shownMeals(goals.snacks, plan, [day]).map((meal) => {
             const current = recipes.find((r) => r.id === plan[day]?.[meal]);
             const same = current?.id === recipe.id;
             return (

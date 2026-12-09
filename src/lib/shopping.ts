@@ -85,6 +85,7 @@ export function shoppingName(name: string): string {
   // Amounts, measures and how it's cooked in front: "2-3", "three", "3 stalks", "steamed".
   while (
     words.length > 1 &&
+    !(GROUND_MEAT.test(words[0]) && MEAT.test(words[1])) &&
     (DESCRIPTORS.has(words[0].toLowerCase()) || LEADING.test(words[0]) || PREPARED.test(words[0]))
   ) {
     words.shift();
@@ -131,15 +132,37 @@ export function shoppingParts(name: string): string[] {
 
 /** An ingredient line per thing to buy ("parsley and chives" becomes parsley, chives). */
 export function perThing(ingredients: Ingredient[]): Ingredient[] {
-  return splitIngredients(ingredients).flatMap((ing) => {
-    const parts = shoppingParts(ing.name);
-    if (parts.length > 1) {
-      return parts.map((name) => ({ ...ing, name, amount: undefined, unit: undefined }));
-    }
-    // One of a choice ("water or broth" → broth).
-    return parts[0] === shoppingName(ing.name) ? [ing] : [{ ...ing, name: parts[0] }];
-  });
+  return splitIngredients(ingredients)
+    .map(markCanned)
+    .flatMap((ing) => {
+      const parts = shoppingParts(ing.name);
+      if (parts.length > 1) {
+        return parts.map((name) => ({ ...ing, name, amount: undefined, unit: undefined }));
+      }
+      // One of a choice ("water or broth" → broth).
+      return parts[0] === shoppingName(ing.name) ? [ing] : [{ ...ing, name: parts[0] }];
+    });
 }
+
+const CAN_UNIT = /^(?:cans?|tins?)$/i;
+const CANNED_WORD = /\b(?:canned|tinned|cans?|tins?)\b/i;
+
+/** "2 cans chopped tomatoes" is bought as "canned chopped tomatoes", not fresh tomatoes. */
+function markCanned(ing: Ingredient): Ingredient {
+  if (/^canned\b/i.test(ing.name)) return ing;
+  if (!CAN_UNIT.test(ing.unit ?? '') && !CANNED_WORD.test(ing.name)) return ing;
+  const name = ing.name
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(CANNED_WORD, ' ')
+    .replace(/\s+/g, ' ');
+  // "1 tin coconut milk": the tin is the unit.
+  const unit = ing.unit ?? (/\b(?:cans?|tins?)\b/i.test(ing.name) ? 'can' : undefined);
+  return { ...ing, unit, name: `canned ${name.trim()}` };
+}
+
+// "ground beef" is what you buy; "ground cumin" is just cumin.
+const GROUND_MEAT = /^ground$/i;
+const MEAT = /^(?:beef|pork|turkey|lamb|chicken|veal|meat|bison|mince)$/i;
 
 // Bits of a line that aren't a food: "salt and pepper, to taste", "garlic, minced and fried".
 const NOT_FOOD =
@@ -182,11 +205,22 @@ export function splitIngredients(ingredients: Ingredient[]): Ingredient[] {
 /** One key per ingredient on the list: "2 Ripe Tomatoes, chopped" and "tomato" share "tomato". */
 export function shoppingKey(name: string): string {
   const short = shoppingName(name);
-  return normalizeWords(short).join(' ') || short;
+  const key = normalizeWords(short).join(' ') || short;
+  // Ground beef and a beef steak are different things to buy.
+  return /^ground\s/.test(short) && !key.startsWith('ground') ? `ground ${key}` : key;
 }
 
 /** A meal from the plan whose ingredients are on the shopping list, minus the ones unticked. */
 export type PlannedShop = { day: string; recipeId: string; skip: string[] };
+
+/** A recipe to shop for, and how much of it: 2 makes double (a meal prep batch). */
+export type ShopRecipe = Recipe & { scale?: number };
+
+/** The recipe made for `servings` (a meal prep batch), or as written. */
+export function forServings(recipe: Recipe, servings: number | undefined): ShopRecipe {
+  if (!servings || !recipe.servings || servings === recipe.servings) return recipe;
+  return { ...recipe, scale: servings / recipe.servings };
+}
 
 /**
  * The recipes the shopping list is made from: every meal added from the plan that's today or
@@ -194,15 +228,18 @@ export type PlannedShop = { day: string; recipeId: string; skip: string[] };
  * then the Make next recipes that aren't already there from the plan.
  */
 export function shoppingRecipes(
-  makeNext: string[],
+  /** Make next recipes: ids, or ids with the servings chosen on the recipe page. */
+  makeNext: (string | { recipeId: string; servings?: number })[],
   planned: PlannedShop[],
   recipes: Map<string, Recipe>,
   today: string,
-): Recipe[] {
+  /** Servings to buy for a planned meal (its meal prep batch), if not the recipe's own. */
+  servingsFor?: (p: PlannedShop) => number | undefined,
+): ShopRecipe[] {
   const fromPlan = planned
     .filter((p) => p.day >= today && recipes.has(p.recipeId))
     .map((p) => {
-      const r = recipes.get(p.recipeId)!;
+      const r = forServings(recipes.get(p.recipeId)!, servingsFor?.(p));
       return p.skip.length
         ? {
             ...r,
@@ -213,10 +250,14 @@ export function shoppingRecipes(
         : r;
     });
   const planIds = new Set(fromPlan.map((r) => r.id));
-  const fromNext = [...new Set(makeNext)]
-    .filter((id) => !planIds.has(id))
-    .map((id) => recipes.get(id))
-    .filter((r): r is Recipe => !!r);
+  const seen = new Set<string>();
+  const fromNext = makeNext
+    .map((m) => (typeof m === 'string' ? { recipeId: m } : m))
+    .filter((m) => !planIds.has(m.recipeId) && !seen.has(m.recipeId) && seen.add(m.recipeId))
+    .flatMap((m) => {
+      const r = recipes.get(m.recipeId);
+      return r ? [forServings(r, m.servings)] : [];
+    });
   return [...fromPlan, ...fromNext];
 }
 
@@ -232,7 +273,13 @@ function unitClass(unit: string | undefined): Unit {
 type Part = { units: Set<string | undefined>; amount: number; base: number };
 
 function formatPart(cls: Unit, part: Part): string {
-  if (part.units.size === 1) return withUnit(part.amount, [...part.units][0]);
+  if (part.units.size === 1) {
+    const unit = [...part.units][0];
+    // "1500 g" reads better as "1.5 kg" (a meal prep batch adds up fast).
+    if (unit === 'g' && part.amount >= 1000) return `${formatAmount(part.amount / 1000)} kg`;
+    if (unit === 'ml' && part.amount >= 1000) return `${formatAmount(part.amount / 1000)} l`;
+    return withUnit(part.amount, unit);
+  }
   // Mixed units of the same kind: add up in grams or millilitres.
   if (cls === 'mass')
     return part.base >= 1000
@@ -258,10 +305,11 @@ type Group = {
  * Everything the recipes need that isn't in the pantry, one line per ingredient,
  * with amounts added up. Staples (salt, pepper, oil, water) are left out.
  */
-export function buildShoppingList(recipes: Recipe[], pantry: string[]): ShoppingItem[] {
+export function buildShoppingList(recipes: ShopRecipe[], pantry: string[]): ShoppingItem[] {
   const groups = new Map<string, Group>();
 
-  const add = (ing: Ingredient, recipeTitle: string) => {
+  const add = (raw: Ingredient, recipeTitle: string, scale = 1) => {
+    const ing = raw.amount === undefined ? raw : { ...raw, amount: raw.amount * scale };
     if (alwaysOnHand(ing.name) || pantryHas(pantry, ing.name)) return;
     const name = shoppingName(ing.name);
     const key = shoppingKey(ing.name);
@@ -291,7 +339,7 @@ export function buildShoppingList(recipes: Recipe[], pantry: string[]): Shopping
     g.parts.set(cls, part);
   };
 
-  for (const r of recipes) for (const ing of perThing(r.ingredients)) add(ing, r.title);
+  for (const r of recipes) for (const ing of perThing(r.ingredients)) add(ing, r.title, r.scale);
 
   return [...groups.values()].map((g) => {
     // "1 onion" + "2 onions": prefer the plural spelling when buying more than one.
@@ -313,7 +361,7 @@ export function buildShoppingList(recipes: Recipe[], pantry: string[]): Shopping
  * names of things they use that are already in the pantry.
  */
 export function mealsShopping(
-  recipes: Recipe[],
+  recipes: ShopRecipe[],
   pantry: string[],
 ): { items: ShoppingItem[]; have: string[] } {
   const have = new Map<string, string>();
@@ -325,6 +373,13 @@ export function mealsShopping(
     }
   }
   return { items: buildShoppingList(recipes, pantry), have: [...have.values()] };
+}
+
+/** "2 kg chicken thighs" -> name "chicken thighs", quantity "2 kg"; "milk" stays as it is. */
+export function splitAmount(text: string): { name: string; quantity?: string } {
+  const ing = parseIngredientList(text)[0];
+  if (!ing || ing.amount === undefined || !ing.name) return { name: text };
+  return { name: ing.name, quantity: withUnit(ing.amount, ing.unit) };
 }
 
 /** Plain text for sharing or copying, grouped by section. */

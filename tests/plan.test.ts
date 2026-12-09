@@ -15,16 +15,19 @@ import {
   dayName,
   fromDateKey,
   goodUntil,
+  hasCookedRice,
   keepDaysFor,
   mealKey,
   normalizePlan,
   pastGood,
   plannedMeals,
+  repeatWeek,
   setMeal,
   shopRangeDays,
   startOfWeek,
   weekDays,
 } from '../src/lib/plan.ts';
+import type { Batch, MealPlan } from '../src/lib/plan.ts';
 
 test('dateKey uses the local date with zero padding', () => {
   assert.equal(dateKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
@@ -94,7 +97,7 @@ test('normalizePlan turns old lists into meals and drops junk', () => {
     {
       '2026-10-07': { breakfast: 'a', lunch: 'b', dinner: 'c' },
       '2026-10-08': { breakfast: 'x' },
-      '2026-10-09': { lunch: 'y' },
+      '2026-10-09': { lunch: 'y', snack: 'z' },
     },
   );
   assert.deepEqual(normalizePlan(null), {});
@@ -209,10 +212,11 @@ test('how long a batch keeps follows food safety advice', () => {
     title,
     ingredients: names.map((name) => ({ name })),
   });
+  // 3 days, rice included (USDA); rice dishes get a cooling tip.
   assert.equal(keepDaysFor(dish('Lentil Soup', 'red lentils', 'onion')), 3);
-  assert.equal(keepDaysFor(dish('Chicken Curry', 'chicken', 'basmati rice')), 1);
-  assert.equal(keepDaysFor(dish('Zereshk Polo')), 1);
-  // Cooked rice by dish or by kind of rice.
+  assert.equal(keepDaysFor(dish('Chicken Curry', 'chicken', 'basmati rice')), 3);
+  assert.equal(hasCookedRice(dish('Chicken Curry', 'chicken', 'basmati rice')), true);
+  assert.equal(hasCookedRice(dish('Zereshk Polo')), true);
   for (const title of [
     'Chicken Biryani',
     'Mushroom Risotto',
@@ -221,16 +225,16 @@ test('how long a batch keeps follows food safety advice', () => {
     'Jollof',
     'Kedgeree',
   ]) {
-    assert.equal(keepDaysFor(dish(title)), 1, title);
+    assert.equal(hasCookedRice(dish(title)), true, title);
   }
-  assert.equal(keepDaysFor(dish('Stuffed Peppers', 'arborio', 'peppers')), 1);
-  assert.equal(keepDaysFor(dish('Egg Fried Rice', 'eggs', 'cooked rice')), 1);
-  // Rice products that aren't cooked rice: the usual 3 days.
-  assert.equal(keepDaysFor(dish('Pad Thai', 'rice noodles', 'tofu', 'tamarind')), 3);
-  assert.equal(keepDaysFor(dish('Cucumber Salad', 'rice vinegar', 'cucumber')), 3);
-  assert.equal(keepDaysFor(dish('Summer Rolls', 'rice paper', 'prawns')), 3);
-  assert.equal(keepDaysFor(dish('Mochi', 'glutinous rice flour', 'sugar')), 3);
-  assert.equal(keepDaysFor(dish('Beef Stew', 'beef', 'carrots', 'red wine')), 3);
+  assert.equal(hasCookedRice(dish('Stuffed Peppers', 'arborio', 'peppers')), true);
+  assert.equal(hasCookedRice(dish('Egg Fried Rice', 'eggs', 'cooked rice')), true);
+  // Rice products that aren't cooked rice.
+  assert.equal(hasCookedRice(dish('Pad Thai', 'rice noodles', 'tofu', 'tamarind')), false);
+  assert.equal(hasCookedRice(dish('Cucumber Salad', 'rice vinegar', 'cucumber')), false);
+  assert.equal(hasCookedRice(dish('Summer Rolls', 'rice paper', 'prawns')), false);
+  assert.equal(hasCookedRice(dish('Mochi', 'glutinous rice flour', 'sugar')), false);
+  assert.equal(hasCookedRice(dish('Beef Stew', 'beef', 'carrots', 'red wine')), false);
   assert.equal(goodUntil({ cookDay: '2026-10-23', keepDays: 1 }), '2026-10-24');
 });
 
@@ -259,4 +263,48 @@ test('day names: today, tomorrow, then the weekday', () => {
     dayName('2026-10-28', now),
     new Date(2026, 9, 28).toLocaleDateString(undefined, { weekday: 'long' }),
   );
+});
+
+test('repeat last week copies meals and meal prep, keeping what is already planned', () => {
+  const last = [
+    '2026-10-12',
+    '2026-10-13',
+    '2026-10-14',
+    '2026-10-15',
+    '2026-10-16',
+    '2026-10-17',
+    '2026-10-18',
+  ];
+  const week = [
+    '2026-10-19',
+    '2026-10-20',
+    '2026-10-21',
+    '2026-10-22',
+    '2026-10-23',
+    '2026-10-24',
+    '2026-10-25',
+  ];
+  let plan: MealPlan = {};
+  plan = setMeal(plan, '2026-10-12', 'breakfast', 'oats');
+  plan = setMeal(plan, '2026-10-12', 'dinner', 'chili');
+  plan = setMeal(plan, '2026-10-13', 'dinner', 'chili');
+  plan = setMeal(plan, '2026-10-20', 'dinner', 'pasta'); // already planned this week
+  const batch: Batch = {
+    id: 'b1',
+    recipeId: 'chili',
+    cookDay: '2026-10-12',
+    cookMeal: 'dinner',
+    servings: 4,
+    people: 2,
+    eats: [{ day: '2026-10-13', meal: 'dinner' }],
+  };
+  let n = 0;
+  const out = repeatWeek(plan, [batch], last, week, () => `copy${++n}`);
+  assert.equal(out.plan['2026-10-19'].breakfast, 'oats');
+  assert.equal(out.plan['2026-10-19'].dinner, 'chili');
+  assert.equal(out.plan['2026-10-20'].dinner, 'pasta');
+  const copy = out.batches.find((b) => b.id === 'copy1')!;
+  assert.equal(copy.cookDay, '2026-10-19');
+  assert.deepEqual(copy.eats, []); // Tuesday dinner is taken by pasta
+  assert.equal(out.count, 2);
 });

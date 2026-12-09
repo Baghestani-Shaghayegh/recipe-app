@@ -12,9 +12,11 @@ import {
   dateKey,
   fromDateKey,
   goodUntil,
+  hasCookedRice,
   keepDaysFor,
   MEAL_LABELS,
   MEALS,
+  shownMeals,
   slotKey,
   type Batch,
   type Meal,
@@ -162,7 +164,7 @@ export function MealPrepSheet({
   onFinish?: (batch: Batch) => void;
 }) {
   const c = useTheme();
-  const { plan, batches, saveBatch } = usePlan();
+  const { plan, batches, saveBatch, goals } = usePlan();
   const { recipes } = useRecipes();
   const lastPeople = batches[batches.length - 1]?.people;
   const [servings, setServings] = useState(batch?.servings ?? recipe.servings ?? 4);
@@ -256,8 +258,14 @@ export function MealPrepSheet({
               <Text style={[styles.infoTitle, { color: c.text }]}>Eat by {weekday(until)}</Text>
               <Text style={[styles.infoText, { color: c.text }]}>
                 The last day it’s safe to eat, worked out from official food-safety advice for
-                cooked food kept in the fridge.
+                cooked food kept in the fridge (3 days after cooking).
               </Text>
+              {hasCookedRice(recipe) ? (
+                <Text style={[styles.infoText, { color: c.text }]}>
+                  Rice: cool it and put it in the fridge within an hour of cooking. Don’t keep it
+                  warm in the rice cooker for days.
+                </Text>
+              ) : null}
               <Text style={[styles.infoText, { color: c.textSecondary }]}>
                 It’s a guide and can be wrong. If it looks, smells or tastes off, throw it out.
               </Text>
@@ -328,7 +336,7 @@ export function MealPrepSheet({
                 </Text>
               ))}
             </View>
-            {MEALS.map((m) => (
+            {shownMeals(goals.snacks, plan, days).map((m) => (
               <View key={m} style={styles.gridRow}>
                 <Text style={[styles.rowLabel, { color: c.textSecondary }]} numberOfLines={1}>
                   {MEAL_LABELS[m]}
@@ -440,7 +448,7 @@ export function FinishedSheet({
   onClose: () => void;
 }) {
   const c = useTheme();
-  const { finishBatch } = usePlan();
+  const { finishBatch, goals, plan } = usePlan();
   // Its leftover meals from today on get cleared; shown on the batch's days from today.
   const freed = new Set(
     batch.eats.filter((e) => e.day >= today).map((e) => slotKey(e.day, e.meal)),
@@ -466,7 +474,7 @@ export function FinishedSheet({
                     </Text>
                   ))}
                 </View>
-                {MEALS.map((m) => (
+                {shownMeals(goals.snacks, plan, days).map((m) => (
                   <View key={m} style={styles.gridRow}>
                     <Text style={[styles.rowLabel, { color: c.textSecondary }]} numberOfLines={1}>
                       {MEAL_LABELS[m]}

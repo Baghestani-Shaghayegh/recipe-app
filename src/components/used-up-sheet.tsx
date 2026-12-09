@@ -46,9 +46,28 @@ export function UsedUpSheet({
   };
 
   const count = Object.keys(marks).length;
+  const allOut = items.length > 0 && items.every((i) => marks[i] === 'out');
 
   return (
-    <BottomSheet visible={visible} title="Used anything up?" onClose={onDone}>
+    <BottomSheet
+      visible={visible}
+      title="Used anything up?"
+      onClose={onDone}
+      titleAction={
+        items.length > 1 ? (
+          // Everything was used up (a recipe you bought for): one tap instead of one per row.
+          <Pressable
+            onPress={() =>
+              setMarks(allOut ? {} : Object.fromEntries(items.map((i) => [i, 'out' as const])))
+            }
+            hitSlop={10}
+            accessibilityRole="button">
+            <Text style={[styles.allOut, { color: c.accent }]}>
+              {allOut ? 'Clear all' : 'All out'}
+            </Text>
+          </Pressable>
+        ) : undefined
+      }>
       {(close) => (
         <View style={styles.body}>
           <Text style={[styles.hint, { color: c.textSecondary }]}>
@@ -101,6 +120,7 @@ export function UsedUpSheet({
 const styles = StyleSheet.create({
   body: { gap: Spacing.three, paddingTop: Spacing.one },
   hint: { fontSize: 14, lineHeight: 20 },
+  allOut: { fontSize: 15, fontWeight: '700' },
   list: { maxHeight: 360 },
   row: {
     flexDirection: 'row',

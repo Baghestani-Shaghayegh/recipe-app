@@ -161,6 +161,32 @@ const FOOD_PARTS = new Set([
   'floret',
 ]);
 
+// A word in front that makes it a different food: "bell pepper" is a vegetable, "pepper" the
+// spice; "peanut butter" isn't butter; "coconut milk" isn't milk.
+const OTHER_FOOD: Record<string, Set<string>> = {
+  pepper: new Set([
+    'bell',
+    'red',
+    'green',
+    'yellow',
+    'orange',
+    'sweet',
+    'chili',
+    'chilli',
+    'jalapeno',
+    'jalapeño',
+    'cayenne',
+    'poblano',
+    'padron',
+    'banana',
+    'romano',
+  ]),
+  cream: new Set(['sour', 'ice', 'coconut']),
+  milk: new Set(['coconut', 'almond', 'oat', 'soy', 'rice', 'condensed', 'evaporated']),
+  butter: new Set(['peanut', 'almond', 'cashew', 'apple', 'nut', 'cocoa']),
+  water: new Set(['coconut', 'rose', 'sparkling', 'soda']),
+};
+
 /**
  * True if `short` names the same food as `long`: it's the last words ("red lentils" is lentils),
  * or only a part word follows ("chicken breast" is chicken). "chicken stock" isn't chicken and
@@ -170,6 +196,8 @@ function namesSameFood(long: string[], short: string[]): boolean {
   if (!short.length || short.length > long.length) return false;
   for (let i = 0; i + short.length <= long.length; i++) {
     if (!short.every((w, j) => long[i + j] === w)) continue;
+    // "red bell pepper" isn't black pepper, "sour cream" isn't cream.
+    if (i > 0 && OTHER_FOOD[short[0]]?.has(long[i - 1])) continue;
     const after = long.slice(i + short.length);
     if (after.every((w) => FOOD_PARTS.has(w))) return true;
   }

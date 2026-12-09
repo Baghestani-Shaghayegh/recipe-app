@@ -1,4 +1,5 @@
-import { guessSection } from './foods';
+import { guessSection, type StoreSection } from './foods';
+import { findFood } from './nutrition';
 
 /** Where something is kept at home. */
 export type PantryStorage = 'fridge' | 'freezer' | 'dry';
@@ -19,12 +20,16 @@ export const STORAGE_LABELS: Record<PantryStorage, string> = {
 const ROOM_PRODUCE =
   /\b(onions?|shallots?|garlic|potato(es)?|sweet potato(es)?|bananas?|squash|pumpkin|ginger|avocados?)\b/;
 
-/** A first guess at where an item is kept, from its name. You can change it in the pantry. */
+/**
+ * A first guess at where an item is kept, from its name. The food table is tried first, then
+ * words in the name. You can change it in the pantry, and the pantry remembers your choice.
+ */
 export function guessStorage(name: string): PantryStorage {
   const n = name.toLowerCase();
   if (/\b(frozen|ice cream|ice cubes?|sorbet)\b/.test(n)) return 'freezer';
-  if (/\b(canned|tinned|dried|powder(ed)?|uht)\b/.test(n)) return 'dry';
-  switch (guessSection(n)) {
+  if (/\b(canned|tinned|cans?|tins?|jars?|dried|powder(ed)?|uht)\b/.test(n)) return 'dry';
+  const section: StoreSection = findFood(n)?.section ?? guessSection(n);
+  switch (section) {
     case 'Dairy & eggs':
     case 'Meat & fish':
       return 'fridge';

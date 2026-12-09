@@ -29,6 +29,7 @@ const MEAL_CATEGORY: Record<Meal, Category> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
+  snack: 'Snack',
 };
 
 /** "Add meal" on the Plan tab: your recipes, and tapping one plans it for that meal. */

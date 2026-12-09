@@ -14,7 +14,14 @@ import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { guessSection, SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
 import { newPantryItems, pantryHas } from '@/lib/pantry';
 import { dateKey } from '@/lib/plan';
-import { buildShoppingList, shoppingKey, shoppingListText, shoppingRecipes } from '@/lib/shopping';
+import {
+  buildShoppingList,
+  shoppingKey,
+  shoppingListText,
+  shoppingRecipes,
+  splitAmount,
+  type ShoppingItem,
+} from '@/lib/shopping';
 import { useKitchen } from '@/store/kitchen';
 import { usePlan } from '@/store/plan';
 import { useRecipes } from '@/store/recipes';
@@ -37,7 +44,7 @@ export default function ShoppingScreen() {
     skipItem,
     clearSkipped,
   } = useShopping();
-  const { unmarkShopped } = usePlan();
+  const { unmarkShopped, batches } = usePlan();
   const [text, setText] = useState('');
   const [note, setNote] = useState<ToastMessage>();
 
@@ -46,12 +53,14 @@ export default function ShoppingScreen() {
   const sources = useMemo(
     () =>
       shoppingRecipes(
-        makeNext.map((m) => m.recipeId),
+        makeNext,
         planned,
         new Map(recipes.map((r) => [r.id, r])),
         dateKey(new Date()),
+        // A meal prep batch is bought for all its servings.
+        (p) => batches.find((b) => b.cookDay === p.day && b.recipeId === p.recipeId)?.servings,
       ),
-    [recipes, makeNext, planned],
+    [recipes, makeNext, planned, batches],
   );
   // Items taken off with ✕ stay off until shopping is done.
   const items = useMemo(
@@ -91,9 +100,26 @@ export default function ShoppingScreen() {
    * Puts bought things away: food goes into the pantry (which takes it off the list), anything
    * else just comes off. The message offers Undo.
    */
-  const bought = (names: string[], removed: ListExtra[]) => {
-    const food = [...names, ...removed.filter((e) => e.section !== 'Other').map((e) => e.name)];
-    const fresh = newPantryItems(pantry, food.join('\n'));
+  const bought = (bought: ShoppingItem[], removed: ListExtra[]) => {
+    const names = bought.map((i) => i.name);
+    // With how much was bought ("2 cans canned kidney beans"), so the pantry knows the amount.
+    const withAmount = bought.map((i) =>
+      i.quantity && !i.quantity.includes('+') ? `${i.quantity} ${i.name}` : i.name,
+    );
+    const food = [
+      ...withAmount,
+      ...removed.filter((e) => e.section !== 'Other').map((e) => e.name),
+    ];
+    // New to the pantry, by name (for the message and Undo).
+    const fresh = newPantryItems(
+      pantry,
+      [
+        ...names,
+        ...removed.filter((e) => e.section !== 'Other').map((e) => splitAmount(e.name).name),
+      ]
+        .map((n) => n.toLowerCase())
+        .join('\n'),
+    );
     // Everything bought goes through the pantry, so things you were running low on are restocked.
     if (food.length) addToPantry(food.join('\n'));
     removed.forEach((e) => removeExtra(e.id));
@@ -127,16 +153,7 @@ export default function ShoppingScreen() {
   const cartCount = cartItems.length + cartExtras.length;
   const total = items.length + listExtras.length;
   const toBuy = total - cartCount;
-  const putAway = () =>
-    cartCount
-      ? bought(
-          cartItems.map((i) => i.name),
-          cartExtras,
-        )
-      : bought(
-          items.map((i) => i.name),
-          listExtras,
-        );
+  const putAway = () => (cartCount ? bought(cartItems, cartExtras) : bought(items, listExtras));
   const putAwayLabel =
     !cartCount || cartCount === total ? `Add all ${total} to pantry` : `Add ${cartCount} to pantry`;
 
@@ -156,9 +173,11 @@ export default function ShoppingScreen() {
   };
 
   const copyList = async () => {
-    // Just what to buy, without amounts.
+    // What to buy, with how much.
     const left = [
-      ...items.filter((i) => !isChecked(i.key)).map((i) => ({ name: i.name, section: i.section })),
+      ...items
+        .filter((i) => !isChecked(i.key))
+        .map((i) => ({ name: i.name, quantity: i.quantity, section: i.section })),
       ...listExtras
         .filter((e) => !isChecked(extraKey(e.id)))
         .map((e) => ({ name: e.name, section: e.section })),
@@ -259,6 +278,7 @@ export default function ShoppingScreen() {
                 <ItemRow
                   key={item.key}
                   label={item.name}
+                  amount={item.quantity}
                   detail={`for ${item.recipes.join(', ')}`}
                   checked={inCart(item.key)}
                   onToggle={() => toggleChecked(item.key)}
@@ -268,7 +288,8 @@ export default function ShoppingScreen() {
               {sectionExtras.map((e) => (
                 <ItemRow
                   key={e.id}
-                  label={e.name}
+                  label={splitAmount(e.name).name}
+                  amount={splitAmount(e.name).quantity}
                   detail={e.recipes?.length ? `for ${e.recipes.join(', ')}` : undefined}
                   checked={inCart(extraKey(e.id))}
                   onToggle={() => toggleChecked(extraKey(e.id))}
@@ -292,12 +313,15 @@ export default function ShoppingScreen() {
 
 function ItemRow({
   label,
+  amount,
   detail,
   checked,
   onToggle,
   onRemove,
 }: {
   label: string;
+  /** How much to buy, e.g. "2 cans". */
+  amount?: string;
   detail?: string;
   /** In your cart. */
   checked: boolean;
@@ -326,6 +350,9 @@ function ItemRow({
               checked && styles.done,
             ]}>
             {label}
+            {amount ? (
+              <Text style={[styles.amount, { color: c.textSecondary }]}>{`  ·  ${amount}`}</Text>
+            ) : null}
           </Text>
           {detail ? (
             <Text style={[styles.itemDetail, { color: c.textSecondary }]} numberOfLines={1}>
@@ -349,6 +376,7 @@ function ItemRow({
 
 const styles = StyleSheet.create({
   listActions: { marginTop: Spacing.two },
+  amount: { fontWeight: '600' },
   screen: { flex: 1 },
   forRecipes: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

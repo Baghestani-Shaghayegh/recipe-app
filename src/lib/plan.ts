@@ -1,12 +1,26 @@
 /** The meals a day can have, in the order they're shown. */
-export const MEALS = ['breakfast', 'lunch', 'dinner'] as const;
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type Meal = (typeof MEALS)[number];
 
 export const MEAL_LABELS: Record<Meal, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
+  snack: 'Snack',
 };
+
+/**
+ * The meals to show: snacks only when they're turned on (Daily goals), or when one is already
+ * planned on `days`.
+ */
+export function shownMeals(
+  snacks: boolean | undefined,
+  plan?: MealPlan,
+  days: string[] = [],
+): Meal[] {
+  const keep = snacks || days.some((d) => plan?.[d]?.snack);
+  return MEALS.filter((m) => m !== 'snack' || keep);
+}
 
 /** The recipe planned for each meal of one day. */
 export type DayPlan = Partial<Record<Meal, string>>;
@@ -64,7 +78,8 @@ export function normalizePlan(raw: unknown): MealPlan {
     if (Array.isArray(value)) {
       value
         .filter((id): id is string => typeof id === 'string')
-        .slice(0, MEALS.length)
+        // Old lists only had breakfast, lunch and dinner.
+        .slice(0, 3)
         .forEach((id, i) => (dayPlan[MEALS[i]] = id));
     } else if (value && typeof value === 'object') {
       for (const meal of MEALS) {
@@ -256,19 +271,24 @@ const RICE = new RegExp(
 );
 
 /**
- * How long cooked food keeps in the fridge (at 4 °C or below, cooled and covered within two
- * hours), in days after the cooking day, from official food-safety advice:
- * - cooked rice: eat within a day (UK NHS / Food Standards Agency: rice can carry Bacillus
- *   cereus spores that survive cooking), so 1;
- * - other cooked leftovers (meat, chicken, fish, soups, stews, eggs, pasta, vegetables):
- *   3–4 days (USDA / FSIS), so 3, the safer end.
- * Rice is found by name in the title or ingredients (rice, basmati, arborio…) or by dish
- * (biryani, polo, risotto, paella, sushi…), but not rice vinegar, rice noodles, rice paper,
- * rice flour or rice wine, which aren't cooked rice. People can still change it for a batch.
+ * True for a dish of cooked rice (rice, basmati, arborio… in the title or ingredients, or a rice
+ * dish like biryani, polo, risotto, paella or sushi), but not rice vinegar, noodles, paper, flour
+ * or wine. Cooked rice needs cooling quickly (see keepDaysFor).
  */
-export function keepDaysFor(recipe: { title: string; ingredients: { name: string }[] }): number {
+export function hasCookedRice(recipe: { title: string; ingredients: { name: string }[] }): boolean {
   const words = [recipe.title, ...recipe.ingredients.map((i) => i.name)].join(' \n ').toLowerCase();
-  return RICE.test(words) ? 1 : 3;
+  return RICE.test(words);
+}
+
+/**
+ * How long cooked food keeps in the fridge (at 4 °C or below, cooled and covered within two
+ * hours), in days after the cooking day: 3, the safe end of the USDA / FSIS advice of 3–4 days
+ * for leftovers (meat, chicken, fish, soups, stews, eggs, pasta, vegetables and rice). Rice gets
+ * the same, with a tip to cool it within an hour (its spores survive cooking); the UK NHS is
+ * stricter (a day), so people can change it for a batch.
+ */
+export function keepDaysFor(_recipe: { title: string; ingredients: { name: string }[] }): number {
+  return 3;
 }
 
 /** The last day a batch is good for. */
@@ -300,4 +320,45 @@ export function batchesFor(batches: Batch[], plan: MealPlan, day: string, meal: 
 /** Eats one more meal from a batch. */
 export function eatFromBatch(batch: Batch, day: string, meal: Meal): Batch {
   return { ...batch, eats: [...batch.eats, { day, meal }] };
+}
+
+/**
+ * "Repeat last week": every meal of `from` (7 day keys) on the same weekday of `to`, and its meal
+ * prep batches a week later too. Meals already planned in `to` stay as they are. `count` is how
+ * many meals were added.
+ */
+export function repeatWeek(
+  plan: MealPlan,
+  batches: Batch[],
+  from: string[],
+  to: string[],
+  newId: () => string,
+): { plan: MealPlan; batches: Batch[]; count: number } {
+  const shift = (day: string) => to[from.indexOf(day)] ?? dateKey(addDays(fromDateKey(day), 7));
+  let next = plan;
+  let nextBatches = batches;
+  let count = 0;
+  for (const m of plannedMeals(plan, from)) {
+    const day = shift(m.day);
+    if (next[day]?.[m.meal]) continue;
+    next = setMeal(next, day, m.meal, m.recipeId);
+    count++;
+  }
+  for (const b of batches.filter((b) => from.includes(b.cookDay))) {
+    const cookDay = shift(b.cookDay);
+    // Only where the copied cooking meal is that recipe (not kept from before).
+    if (next[cookDay]?.[b.cookMeal] !== b.recipeId) continue;
+    if (nextBatches.some((o) => o.cookDay === cookDay && o.cookMeal === b.cookMeal)) continue;
+    const copy: Batch = {
+      ...b,
+      id: newId(),
+      cookDay,
+      eats: b.eats.map((e) => ({ ...e, day: dateKey(addDays(fromDateKey(e.day), 7)) })),
+    };
+    const saved = saveBatch(next, nextBatches, copy);
+    count += saved.batches.at(-1)!.eats.filter((e) => !next[e.day]?.[e.meal]).length;
+    next = saved.plan;
+    nextBatches = saved.batches;
+  }
+  return { plan: next, batches: nextBatches, count };
 }

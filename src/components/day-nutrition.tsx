@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -131,6 +131,7 @@ function GoalsSheet({ onClose }: { onClose: () => void }) {
   const [protein, setProtein] = useState(text(goals.protein));
   const [carbs, setCarbs] = useState(text(goals.carbs));
   const [fat, setFat] = useState(text(goals.fat));
+  const [snacks, setSnacks] = useState(!!goals.snacks);
 
   const save = (close: () => void) => {
     const next: Goals = {
@@ -138,6 +139,7 @@ function GoalsSheet({ onClose }: { onClose: () => void }) {
       protein: parseGoal(protein),
       carbs: parseGoal(carbs),
       fat: parseGoal(fat),
+      snacks: snacks || undefined,
     };
     setGoals(next);
     close();
@@ -175,6 +177,20 @@ function GoalsSheet({ onClose }: { onClose: () => void }) {
             keyboardType="number-pad"
             placeholder={String(TYPICAL_GOALS.fat)}
           />
+          <View style={[styles.switchRow, { borderTopColor: c.border }]}>
+            <View style={styles.flex}>
+              <Text style={[styles.switchLabel, { color: c.text }]}>Plan snacks</Text>
+              <Text style={[styles.switchHint, { color: c.textSecondary }]}>
+                Adds a Snack to each day, counted in the totals.
+              </Text>
+            </View>
+            <Switch
+              value={snacks}
+              onValueChange={setSnacks}
+              trackColor={{ true: c.accent, false: c.border }}
+              accessibilityLabel="Plan snacks"
+            />
+          </View>
           <Pressable
             onPress={() => save(() => close())}
             accessibilityRole="button"
@@ -191,6 +207,16 @@ function GoalsSheet({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.three,
+  },
+  switchLabel: { fontSize: 16, fontWeight: '600' },
+  switchHint: { fontSize: 13, marginTop: 2 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -30,6 +30,7 @@ const NATIVE = Platform.OS !== 'web';
 export function BottomSheet({
   visible,
   title,
+  titleAction,
   closeLabel = 'Close',
   onClose,
   overlay,
@@ -37,6 +38,8 @@ export function BottomSheet({
 }: {
   visible: boolean;
   title?: string;
+  /** On the right of the title, e.g. a small "All out" link. */
+  titleAction?: React.ReactNode;
   closeLabel?: string;
   onClose: () => void;
   /** Laid over the whole sheet, e.g. a small pop-up card. */
@@ -154,7 +157,12 @@ export function BottomSheet({
             style={styles.grabArea}>
             <View style={[styles.grab, { backgroundColor: c.border }]} />
           </View>
-          {title ? <Text style={[styles.title, { color: c.text }]}>{title}</Text> : null}
+          {title ? (
+            <View style={styles.titleRow}>
+              <Text style={[styles.title, { color: c.text }]}>{title}</Text>
+              {titleAction}
+            </View>
+          ) : null}
           {children(slideOut)}
           {overlay}
         </Animated.View>
@@ -185,5 +193,11 @@ const styles = StyleSheet.create({
     marginTop: -Spacing.one,
   },
   grab: { width: 40, height: 5, borderRadius: 3 },
-  title: { fontSize: 19, fontWeight: '700', marginBottom: Spacing.one },
+  title: { fontSize: 19, fontWeight: '700', marginBottom: Spacing.one, flexShrink: 1 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
 });

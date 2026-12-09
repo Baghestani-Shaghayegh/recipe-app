@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +9,7 @@ import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { DayNutrition } from '@/components/day-nutrition';
 import { FinishedSheet, MealPrepSheet } from '@/components/meal-prep';
 import { PlanShoppingBar } from '@/components/plan-shopping';
+import { Toast, type ToastMessage } from '@/components/toast';
 import { Features } from '@/constants/features';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import {
@@ -18,7 +20,7 @@ import {
   fromDateKey,
   leftoverBatch,
   MEAL_LABELS,
-  MEALS,
+  shownMeals,
   plannedMeals,
   startOfWeek,
   weekDays,
@@ -46,7 +48,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export default function PlanScreen() {
   const c = useTheme();
   const { recipes } = useRecipes();
-  const { plan, setMeal, batches } = usePlan();
+  const { plan, setMeal, batches, repeatWeek, goals } = usePlan();
+  const [weekMenu, setWeekMenu] = useState(false);
+  const [note, setNote] = useState<ToastMessage>();
   const [weekOffset, setWeekOffset] = useState(0);
   const [selected, setSelected] = useState(() => dateKey(new Date()));
   const [menu, setMenu] = useState<{ meal: Meal; recipe: Recipe }>();
@@ -79,6 +83,32 @@ export default function PlanScreen() {
     const newWeek = weekDays(addDays(today, offset * 7)).map(dateKey);
     setSelected(newWeek.includes(todayKey) ? todayKey : newWeek[0]);
   };
+
+  // Repeat last week: its meals and meal prep, onto the week on screen (planned meals stay).
+  const lastWeek = weekDays(addDays(today, (weekOffset - 1) * 7)).map(dateKey);
+  const lastWeekCount = plannedMeals(plan, lastWeek).filter((m) => byId.has(m.recipeId)).length;
+  const repeatLastWeek = () => {
+    const { count, undo } = repeatWeek(lastWeek, week);
+    setNote(
+      count
+        ? {
+            title: `Added ${count} meal${count === 1 ? '' : 's'} from last week`,
+            done: true,
+            action: { label: 'Undo', onPress: undo },
+          }
+        : 'Those meals are already planned.',
+    );
+  };
+  const headerRight = () => (
+    <Pressable
+      onPress={() => setWeekMenu(true)}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel="More for this week"
+      style={styles.headerMore}>
+      <Ionicons name="ellipsis-horizontal-circle-outline" size={24} color={c.accent} />
+    </Pressable>
+  );
 
   const meals = plannedMeals(plan, [day]).filter((m) => byId.has(m.recipeId));
   // The day's calories, protein and fat, from one serving of each planned meal.
@@ -217,7 +247,7 @@ export default function PlanScreen() {
 
         {showNutrition ? <DayNutrition total={dayTotal} /> : null}
 
-        {MEALS.map((meal) => {
+        {shownMeals(goals.snacks, plan, [day]).map((meal) => {
           const recipe = byId.get(plan[day]?.[meal] ?? '');
           const cook = cookingBatch(batches, plan, day, meal);
           const leftover = leftoverBatch(batches, plan, day, meal);
@@ -252,7 +282,27 @@ export default function PlanScreen() {
         })}
       </ScrollView>
 
+      <Tabs.Screen options={{ headerRight }} />
       <PlanShoppingBar week={week} today={todayKey} />
+      <ActionSheet
+        visible={weekMenu}
+        onClose={() => setWeekMenu(false)}
+        actions={[
+          lastWeekCount
+            ? {
+                label: `Repeat last week (${lastWeekCount} meal${lastWeekCount === 1 ? '' : 's'})`,
+                onPress: () => {
+                  setWeekMenu(false);
+                  repeatLastWeek();
+                },
+              }
+            : {
+                label: 'Repeat last week (nothing planned)',
+                onPress: () => setWeekMenu(false),
+              },
+        ]}
+      />
+      <Toast message={note} onHide={() => setNote(undefined)} />
 
       <ActionSheet
         visible={!!menu}
@@ -410,6 +460,7 @@ const THUMB = 64;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  headerMore: { paddingHorizontal: Spacing.four },
   content: {
     padding: Spacing.four,
     gap: Spacing.three,

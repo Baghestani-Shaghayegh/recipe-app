@@ -10,6 +10,7 @@ import { SECTION_LABELS, STORE_SECTIONS } from '@/lib/foods';
 import { dateKey, leftoverBatch, plannedMeals, shopRangeDays, type ShopRange } from '@/lib/plan';
 import {
   buildShoppingList,
+  forServings,
   mealsShopping,
   perThing,
   shoppingKey,
@@ -46,9 +47,12 @@ function usePending(days: string[]) {
     const meals = plannedMeals(plan, days).filter(
       (m) => byId.has(m.recipeId) && !leftoverBatch(batches, plan, m.day, m.meal),
     );
+    // A meal prep batch is bought for all its servings.
+    const servingsFor = (p: { day: string; recipeId: string }) =>
+      batches.find((b) => b.cookDay === p.day && b.recipeId === p.recipeId)?.servings;
     // Each meal's recipe, without what was unticked for it when it was added.
     const mealRecipes = meals.map((m) => {
-      const r = byId.get(m.recipeId)!;
+      const r = forServings(byId.get(m.recipeId)!, servingsFor(m));
       const skip = planned
         .filter((p) => p.day === m.day && p.recipeId === m.recipeId)
         .flatMap((p) => p.skip);
@@ -60,12 +64,7 @@ function usePending(days: string[]) {
         : r;
     });
     // What the Shopping tab shows: its recipes' ingredients and the items typed in.
-    const listSources = shoppingRecipes(
-      makeNext.map((m) => m.recipeId),
-      planned,
-      byId,
-      dateKey(new Date()),
-    );
+    const listSources = shoppingRecipes(makeNext, planned, byId, dateKey(new Date()), servingsFor);
     const onList = new Set([
       ...buildShoppingList(listSources, pantry).map((i) => i.key),
       ...extras.map((e) => shoppingKey(e.name)),
@@ -225,6 +224,11 @@ function ReviewSheet({
                         <View style={styles.flex}>
                           <Text style={[styles.itemName, { color: on ? c.text : c.textSecondary }]}>
                             {item.name}
+                            {item.quantity ? (
+                              <Text style={[styles.itemAmount, { color: c.textSecondary }]}>
+                                {`  ·  ${item.quantity}`}
+                              </Text>
+                            ) : null}
                           </Text>
                           <Text
                             style={[styles.itemFor, { color: c.textSecondary }]}
@@ -303,6 +307,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   itemName: { fontSize: 15, fontWeight: '500' },
+  itemAmount: { fontWeight: '600' },
   itemFor: { fontSize: 12, lineHeight: 17, marginTop: 1 },
   cta: { borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
   ctaText: { fontSize: 16, fontWeight: '700' },

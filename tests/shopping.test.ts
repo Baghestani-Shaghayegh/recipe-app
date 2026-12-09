@@ -12,6 +12,7 @@ import {
   shoppingParts,
   splitIngredients,
   shoppingRecipes,
+  splitAmount,
   shoppingListText,
   shoppingName,
 } from '../src/lib/shopping.ts';
@@ -94,7 +95,7 @@ test('adds up the same ingredient across recipes and skips the pantry and water'
   assert.equal(m.herbs.section, 'Produce');
 });
 
-test('same unit stays in that unit; different kinds of amount are listed together', () => {
+test('same unit stays in that unit; canned and dry are bought separately', () => {
   const m = byName(
     buildShoppingList(
       [
@@ -105,7 +106,8 @@ test('same unit stays in that unit; different kinds of amount are listed togethe
     ),
   );
   assert.equal(m.rice.quantity, '1½ cups');
-  assert.equal(m.chickpeas.quantity, '3 cans + 200 g');
+  assert.equal(m['canned chickpeas'].quantity, '3 cans');
+  assert.equal(m.chickpeas.quantity, '200 g');
 });
 
 test('nothing to buy when the pantry has it all', () => {
@@ -289,4 +291,59 @@ test('optional ingredients still go on the shopping list', () => {
       .slice(1)
       .every((i) => i.optional),
   );
+});
+
+test('ground meat keeps "ground"; spices drop it', () => {
+  const m = byName(
+    buildShoppingList([recipe('C', '500 g ground beef\n1 tsp ground cumin\n200 g beef')], []),
+  );
+  assert.equal(m['ground beef'].quantity, '500 g');
+  assert.equal(m.beef.quantity, '200 g');
+  assert.equal(m.cumin.quantity, '1 tsp');
+});
+
+test('canned tomatoes are bought canned, in the cupboard', () => {
+  const m = byName(
+    buildShoppingList([recipe('C', '2 cans chopped tomatoes\n1 tin coconut milk\n3 tomatoes')], []),
+  );
+  assert.equal(m['canned chopped tomatoes'].quantity, '2 cans');
+  assert.equal(m['canned chopped tomatoes'].section, 'Pantry');
+  assert.equal(m['canned coconut milk'].quantity, '1 can');
+  assert.equal(m.tomatoes.section, 'Produce');
+});
+
+test('a meal prep batch and Make next are bought for their servings', () => {
+  const chili = {
+    ...recipe('Chili', '500 g ground beef\n2 cans kidney beans\n1 tsp cumin'),
+    servings: 4,
+  };
+  const byId = new Map([[chili.id, chili]]);
+  // Cooked for 8 (a meal prep batch): double everything, even after unticking cumin.
+  const planned = [{ day: '2026-10-21', recipeId: 'Chili', skip: [shoppingKey('cumin')] }];
+  const batch = byName(
+    buildShoppingList(
+      shoppingRecipes([], planned, byId, '2026-10-20', () => 8),
+      [],
+    ),
+  );
+  assert.equal(batch['ground beef'].quantity, '1 kg');
+  assert.equal(batch['canned kidney beans'].quantity, '4 cans');
+  assert.equal(batch.cumin, undefined);
+  // From the recipe page with Cooking for: 2.
+  const half = byName(
+    buildShoppingList(
+      shoppingRecipes([{ recipeId: 'Chili', servings: 2 }], [], byId, '2026-10-20'),
+      [],
+    ),
+  );
+  assert.equal(half['ground beef'].quantity, '250 g');
+  assert.equal(half['canned kidney beans'].quantity, '1 can');
+});
+
+test('typed items show their amount apart from the name', () => {
+  assert.deepEqual(splitAmount('2 kg chicken thighs'), {
+    name: 'chicken thighs',
+    quantity: '2 kg',
+  });
+  assert.deepEqual(splitAmount('milk'), { name: 'milk' });
 });

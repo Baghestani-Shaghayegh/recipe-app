@@ -43,6 +43,8 @@ export default function RootLayout() {
                         // under it, cutting off their top.
                         headerStyle: { backgroundColor: c.background },
                         headerShadowVisible: false,
+                        // Titles in the middle on Android and web too (iOS already does this).
+                        headerTitleAlign: 'center',
                         headerTintColor: c.accent,
                         headerTitleStyle: {
                           color: c.text,

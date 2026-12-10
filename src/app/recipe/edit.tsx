@@ -11,10 +11,12 @@ import {
   View,
 } from 'react-native';
 
+import { IngredientRows } from '@/components/ingredient-rows';
+import { StepRows, stepRows, type StepRow } from '@/components/step-rows';
 import { Button, Chip, Field } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { parseIngredientList } from '@/lib/ingredients';
-import { isOptional } from '@/lib/pantry';
+import { lineToRow, newRowId, rowsToText, type IngredientRow } from '@/lib/ingredient-rows';
 import { estimateNutrition, type Nutrients } from '@/lib/nutrition';
 import { deleteRecipePhoto, pickRecipePhoto } from '@/lib/photos';
 import {
@@ -79,26 +81,17 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
   const [servings, setServings] = useState(numText(start?.servings));
   const [prep, setPrep] = useState(numText(start?.prepMinutes));
   const [cook, setCook] = useState(numText(start?.cookMinutes));
-  const [ingredients, setIngredients] = useState(
-    start?.ingredients.map((i) => i.text).join('\n') ?? '',
+  // One row per ingredient; the lines they make are what gets saved.
+  // A new recipe starts with one empty row to type in.
+  const [rows, setRows] = useState<IngredientRow[]>(() =>
+    start?.ingredients.length
+      ? start.ingredients.map((i) => lineToRow(i.text))
+      : [{ id: newRowId(), amount: '', name: '', optional: false }],
   );
-  // One chip per ingredient line; tapping it adds or removes "(optional)" on that line.
-  const ingredientLines = ingredients
-    .split('\n')
-    .map((line, index) => ({ line: line.trim(), index }))
-    .filter(({ line }) => line);
-  const toggleOptional = (index: number) =>
-    setIngredients((text) =>
-      text
-        .split('\n')
-        .map((line, i) => {
-          if (i !== index) return line;
-          if (OPTIONAL_MARK.test(line)) return line.replace(OPTIONAL_MARK, '');
-          return isOptional({ text: line }) ? line : `${line.trimEnd()} (optional)`;
-        })
-        .join('\n'),
-    );
-  const [steps, setSteps] = useState(start?.steps.join('\n') ?? '');
+  const ingredients = useMemo(() => rowsToText(rows), [rows]);
+  const [steps, setSteps] = useState<StepRow[]>(() =>
+    stepRows(start?.steps.length ? start.steps : ['']),
+  );
   const [notes, setNotes] = useState(start?.notes ?? '');
   const [sourceUrl, setSourceUrl] = useState(start?.sourceUrl ?? '');
   const [nutrition, setNutrition] = useState<Record<NutrientKey, string>>({
@@ -176,10 +169,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
       tags: parseTags(tags),
       ...nums,
       ingredients: parseIngredientList(ingredients),
-      steps: steps
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      steps: steps.map((s) => s.text.trim()).filter(Boolean),
       notes: notes.trim() || undefined,
       sourceUrl: sourceUrl.trim() || undefined,
       nutrition: filled.length ? (nutrients as Nutrients) : undefined,
@@ -321,43 +311,9 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
           </View>
         </View>
 
-        <Field
-          label="Ingredients"
-          hint="One per line, like “2 cups flour”"
-          value={ingredients}
-          onChangeText={setIngredients}
-          multiline
-          placeholder={'e.g.\n2 cups flour\n1 tsp salt'}
-        />
+        <IngredientRows rows={rows} onChange={setRows} />
 
-        {ingredientLines.length ? (
-          <View style={styles.group}>
-            <Text style={[styles.label, { color: c.text }]}>Optional</Text>
-            <Text style={[styles.hint, { color: c.textSecondary }]}>
-              Tap what you can cook without. It won’t stop the recipe being ready to cook.
-            </Text>
-            <View style={styles.chips}>
-              {ingredientLines.map(({ line, index }) => (
-                <Chip
-                  key={index}
-                  label={line.replace(OPTIONAL_MARK, '')}
-                  selected={isOptional({ text: line })}
-                  onPress={() => toggleOptional(index)}
-                  accessibilityLabel={`${line.replace(OPTIONAL_MARK, '')}: optional`}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        <Field
-          label="Steps"
-          hint="One step per line"
-          value={steps}
-          onChangeText={setSteps}
-          multiline
-          placeholder={'e.g.\nPreheat the oven to 180°C.'}
-        />
+        <StepRows rows={steps} onChange={setSteps} />
 
         <View style={styles.group}>
           <Text style={[styles.label, { color: c.text }]}>Nutrition per serving (optional)</Text>
@@ -409,9 +365,6 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
     </KeyboardAvoidingView>
   );
 }
-
-// "(optional)" or ", optional" at the end of an ingredient line.
-const OPTIONAL_MARK = /\s*(?:\(\s*optional\s*\)|,\s*optional)\s*$/i;
 
 const styles = StyleSheet.create({
   headerButton: { fontSize: 17, paddingHorizontal: Spacing.two },

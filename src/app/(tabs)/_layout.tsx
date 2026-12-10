@@ -27,6 +27,8 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShadowVisible: false,
+        // Titles in the middle on Android and web too (iOS already does this).
+        headerTitleAlign: 'center',
         headerTintColor: c.accent,
         headerTitleStyle: { color: c.text, fontFamily: SerifFont, fontSize: 20, fontWeight: '500' },
         tabBarActiveTintColor: c.accent,

@@ -76,7 +76,9 @@ export default function RecipeDetailScreen() {
   // One line per thing: "parsley and chives" is two, each with its own ✓ or +.
   const lines = splitIngredients(recipe.ingredients);
   const baseServings = recipe.servings;
-  const servings = chosenServings ?? baseServings;
+  // Recipes show for 1 person; raise Cooking for when making more. The recipe keeps how many
+  // it was written for, so the amounts for 1 are worked out from that.
+  const servings = chosenServings ?? (baseServings !== undefined ? 1 : undefined);
   const factor = scaleFactor(baseServings, servings);
   const total = totalMinutes(recipe);
   const nutrition = servingNutrition(recipe);

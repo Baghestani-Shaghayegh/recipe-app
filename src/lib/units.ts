@@ -41,7 +41,10 @@ export function kitchenRound(amount: number, unit: string | undefined): number {
     // Cups come in thirds and quarters; spoons in halves and quarters.
     return unit === 'cup' ? snapToMeasure(amount) : Math.round(amount * 4) / 4;
   }
-  if (unit === 'g' || unit === 'ml') return amount < 1 ? amount : roundNice(amount);
+  if (unit === 'g' || unit === 'ml') {
+    if (amount < 1) return amount;
+    return amount >= 50 && amount < 100 ? Math.round(amount / 5) * 5 : roundNice(amount);
+  }
   if (unit === 'kg' || unit === 'l')
     return amount >= 10 ? Math.round(amount) : Math.round(amount * 20) / 20;
   if (unit === 'oz')

@@ -64,7 +64,8 @@ export function NutritionPanel({ recipe }: { recipe: Recipe }) {
     );
   }
 
-  const perServing = est.servings === 1 ? 'per serving' : `per serving (of ${est.servings})`;
+  // Recipes show for 1 person, so "(of 4)" would only confuse.
+  const perServing = 'per serving';
 
   return (
     <View style={styles.block}>

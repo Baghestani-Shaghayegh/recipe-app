@@ -23,6 +23,16 @@ export function scaleIngredientText(
 ): string {
   if (ing.amount === undefined || (factor === 1 && system === 'original')) return ing.text;
   const converted = convertAmount(ing.amount * factor, ing.unit, system);
+  // Under half a tablespoon reads better in teaspoons: ⅛ tbsp -> ½ tsp.
+  if (converted.unit === 'tbsp' && converted.amount < 0.5) {
+    converted.amount *= 3;
+    converted.unit = 'tsp';
+  }
+  // Under 1 kg or 1 l reads better in g or ml: ¼ l -> 250 ml.
+  if ((converted.unit === 'kg' || converted.unit === 'l') && converted.amount < 1) {
+    converted.amount *= 1000;
+    converted.unit = converted.unit === 'kg' ? 'g' : 'ml';
+  }
   const unit = converted.unit;
   const amount = kitchenRound(converted.amount, unit);
   if (formatAmount(amount) === '0') return ing.text;

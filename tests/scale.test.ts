@@ -51,3 +51,13 @@ test('count names go plural or singular when the amount crosses one', () => {
   assert.equal(scale('1 head garlic', 2), '2 head garlic');
   assert.equal(scale('2 onions', 2), '4 onions');
 });
+
+test('less than 1 kg or 1 l shows in g or ml', () => {
+  assert.equal(scale('1 l vegetable stock', 0.25), '250 ml vegetable stock');
+  assert.equal(scale('1 kg chicken thighs', 0.2), '200 g chicken thighs');
+});
+
+test('a recipe for 6 at 1 serving reads cleanly', () => {
+  assert.equal(scale('500 g ground beef', 1 / 6), '85 g ground beef');
+  assert.equal(scale('1 tbsp olive oil', 1 / 6), '½ tsp olive oil');
+});

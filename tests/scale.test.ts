@@ -23,7 +23,7 @@ test('scales amounts and keeps units', () => {
 test('formats fractions and pluralises units', () => {
   assert.equal(scale('1 cup milk', 1.5), '1½ cups milk');
   assert.equal(scale('1 cup milk', 0.25), '¼ cup milk');
-  assert.equal(scale('1 tbsp oil', 4 / 3), '1⅓ tbsp oil');
+  assert.equal(scale('1 tbsp oil', 4 / 3), '1¼ tbsp oil');
   assert.equal(scale('2 cloves garlic', 0.5), '1 clove garlic');
 });
 
@@ -31,4 +31,23 @@ test('leaves lines without an amount, and factor 1, unchanged', () => {
   assert.equal(scale('salt to taste', 4), 'salt to taste');
   assert.equal(scale('2-3 eggs', 2), '2-3 eggs');
   assert.equal(scale('1 cup of flour', 1), '1 cup of flour');
+});
+
+test('scaled amounts round the way a cookbook writes them', () => {
+  assert.equal(scale('2 cups rice', 1.2), '2⅓ cups rice');
+  assert.equal(scale('2 tbsp olive oil', 1.2), '2½ tbsp olive oil');
+  assert.equal(scale('1 tsp salt', 0.6), '½ tsp salt');
+  assert.equal(scale('395 g chicken', 0.6), '235 g chicken');
+  assert.equal(scale('1 kg chicken thighs', 1.2), '1.2 kg chicken thighs');
+  assert.equal(scale('2 eggs', 1.2), '2½ eggs');
+});
+
+test('count names go plural or singular when the amount crosses one', () => {
+  assert.equal(scale('1 onion', 2), '2 onions');
+  assert.equal(scale('1 lemon', 2), '2 lemons');
+  assert.equal(scale('1 red bell pepper, diced', 2), '2 red bell peppers, diced');
+  assert.equal(scale('1 tomato', 3), '3 tomatoes');
+  assert.equal(scale('2 eggs', 0.5), '1 egg');
+  assert.equal(scale('1 head garlic', 2), '2 head garlic');
+  assert.equal(scale('2 onions', 2), '4 onions');
 });

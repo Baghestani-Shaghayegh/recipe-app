@@ -1,6 +1,6 @@
 import type { Ingredient } from './ingredients';
 import { formatAmount, withUnit } from './shopping';
-import { convertAmount, type UnitSystem } from './units';
+import { convertAmount, kitchenRound, type UnitSystem } from './units';
 
 export const MIN_SERVINGS = 1;
 export const MAX_SERVINGS = 99;
@@ -22,7 +22,44 @@ export function scaleIngredientText(
   system: UnitSystem = 'original',
 ): string {
   if (ing.amount === undefined || (factor === 1 && system === 'original')) return ing.text;
-  const { amount, unit } = convertAmount(ing.amount * factor, ing.unit, system);
+  const converted = convertAmount(ing.amount * factor, ing.unit, system);
+  const unit = converted.unit;
+  const amount = kitchenRound(converted.amount, unit);
   if (formatAmount(amount) === '0') return ing.text;
-  return `${withUnit(amount, unit)} ${ing.name}`;
+  // Only when it crosses one: "1 onion" x2 -> "2 onions", "2 eggs" ÷2 -> "1 egg".
+  const name = !unit && amount > 1 !== ing.amount > 1 ? countName(ing.name, amount) : ing.name;
+  return `${withUnit(amount, unit)} ${name}`;
+}
+
+const NO_PLURAL = /(?:s|sh|ch|x|z)$/;
+const SAME_PLURAL =
+  /(?:fish|sheep|deer|garlic|rice|salt|sugar|flour|oil|water|milk|butter|cheese|yogurt|cream|juice|stock|broth|honey|meat|beef|pork|chicken|lettuce|spinach|parsley|cilantro|coriander|dill|basil|thyme|rosemary|oregano|cumin|paprika|ginger)$/i;
+
+/**
+ * The name with its first word group in the plural for more than one ("2 onion, chopped" ->
+ * "2 onions, chopped"), or singular for one or less ("1 eggs" -> "1 egg"). Words like garlic or
+ * rice don't change.
+ */
+export function countName(name: string, amount: number): string {
+  const m = name.match(/^([^,(]*?[A-Za-z])(\s*(?:[,(].*)?)$/);
+  if (!m) return name;
+  const [, head, rest] = m;
+  const last = head.match(/[A-Za-z]+$/)![0];
+  const lower = last.toLowerCase();
+  if (SAME_PLURAL.test(lower)) return name;
+  const stem = head.slice(0, head.length - last.length);
+  let word = last;
+  if (amount > 1) {
+    if (lower.endsWith('s') && !/(?:ss|us)$/.test(lower)) return name;
+    if (/[^aeiou]y$/.test(lower)) word = last.slice(0, -1) + 'ies';
+    else if (/(?:tomato|potato)$/.test(lower) || NO_PLURAL.test(lower)) word = last + 'es';
+    else if (lower.endsWith('leaf')) word = last.slice(0, -1) + 'ves';
+    else word = last + 's';
+  } else {
+    if (lower.endsWith('ies')) word = last.slice(0, -3) + 'y';
+    else if (/(?:tomato|potato)es$/.test(lower)) word = last.slice(0, -2);
+    else if (lower.endsWith('leaves')) word = last.slice(0, -3) + 'f';
+    else if (/[^s]s$/.test(lower) && !/(?:us|is)$/.test(lower)) word = last.slice(0, -1);
+  }
+  return stem + word + rest;
 }

@@ -25,7 +25,8 @@ import { Features } from '@/constants/features';
 import { MaxContentWidth, SerifFont, Spacing, useTheme } from '@/constants/theme';
 import { alwaysOnHand, isOptional, pantryHas } from '@/lib/pantry';
 import { splitIngredients } from '@/lib/shopping';
-import { dayName, MEAL_LABELS } from '@/lib/plan';
+import { dateKey, dayName, MEAL_LABELS } from '@/lib/plan';
+import { usePlan } from '@/store/plan';
 import { recipeToText, sharedPayload } from '@/lib/share';
 import { findSubstitutions } from '@/lib/substitutions';
 import { deleteRecipePhoto } from '@/lib/photos';
@@ -33,6 +34,7 @@ import { servingNutrition } from '@/lib/nutrition';
 import { difficultyOf, formatMinutes, MAX_RATING, nextRating, totalMinutes } from '@/lib/recipe';
 import { MAX_SERVINGS, MIN_SERVINGS, scaleFactor, scaleIngredientText } from '@/lib/scale';
 import { convertTemperatures, UNIT_SYSTEMS, type UnitSystem } from '@/lib/units';
+import { usePersistedState } from '@/store/persisted';
 import { useAccount } from '@/store/account';
 import { useKitchen } from '@/store/kitchen';
 import { useRecipes } from '@/store/recipes';
@@ -43,6 +45,7 @@ export default function RecipeDetailScreen() {
   // `servings` comes from a meal prep batch on the Plan, so the amounts match what's cooked.
   const { id, servings: servingsParam } = useLocalSearchParams<{ id: string; servings?: string }>();
   const { recipes, loaded, deleteRecipe, patchRecipe } = useRecipes();
+  const { plan, removeRecipe: removeFromPlan } = usePlan();
   const { pantry, isInMakeNext, toggleMakeNext, markCooked, cooked } = useKitchen();
   const { extras, addExtras, removeExtra } = useShopping();
   const recipe = recipes.find((r) => r.id === id);
@@ -51,7 +54,8 @@ export default function RecipeDetailScreen() {
     const n = Number(servingsParam);
     return Number.isFinite(n) && n > 0 ? n : undefined;
   });
-  const [units, setUnits] = useState<UnitSystem>('original');
+  // Remembered for every recipe: pick Metric or US cups once.
+  const [units, setUnits] = usePersistedState<UnitSystem>('units.v1', () => 'original');
   const [shareNote, setShareNote] = useState<ToastMessage>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [planning, setPlanning] = useState(false);
@@ -130,8 +134,18 @@ export default function RecipeDetailScreen() {
   };
 
   const onDelete = async () => {
-    if (await confirm('Delete recipe?', `“${recipe.title}” will be removed.`, 'Delete')) {
+    // Meals from today on that use it; past days are just history.
+    const today = dateKey(new Date());
+    const planned = Object.entries(plan)
+      .filter(([day]) => day >= today)
+      .flatMap(([, meals]) => Object.values(meals))
+      .filter((id) => id === recipe.id).length;
+    const message = planned
+      ? `“${recipe.title}” will be removed. It’s in your meal plan for ${planned} meal${planned === 1 ? '' : 's'}. ${planned === 1 ? 'It' : 'They'}’ll be removed too.`
+      : `“${recipe.title}” will be removed.`;
+    if (await confirm('Delete recipe?', message, 'Delete')) {
       deleteRecipePhoto(recipe.photoUri);
+      removeFromPlan(recipe.id);
       deleteRecipe(recipe.id);
       router.back();
     }

@@ -104,7 +104,8 @@ export function Field({
       <View>
         <TextInput
           ref={input}
-          placeholderTextColor={c.textSecondary}
+          // Paler than hints, so examples don't look like something already typed.
+          placeholderTextColor={c.textSecondary + '99'}
           style={[
             styles.input,
             { color: c.text, backgroundColor: c.card, borderColor: c.border },

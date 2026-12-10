@@ -6,6 +6,7 @@ import {
   normalizePlan,
   repeatWeek as repeatPlanWeek,
   saveBatch as savePlanBatch,
+  removeRecipe as removePlanRecipe,
   setMeal as setPlanMeal,
   type Batch,
   type Meal,
@@ -25,6 +26,8 @@ type PlanContextValue = {
   saveBatch: (batch: Batch) => void;
   /** Copies the meals and meal prep of `from` onto `to`; returns how many were added and an undo. */
   repeatWeek: (from: string[], to: string[]) => { count: number; undo: () => void };
+  /** A recipe was deleted: takes it out of every meal and meal prep. */
+  removeRecipe: (recipeId: string) => void;
   /** The batch ran out: its leftover meals from today on are freed up. */
   finishBatch: (id: string, today: string) => void;
   /** mealKey()s of planned meals whose ingredients are already on the shopping list. */
@@ -93,6 +96,15 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     [plan, batches, setSavedPlan, setBatches],
   );
 
+  const removeRecipe = useCallback(
+    (recipeId: string) => {
+      const next = removePlanRecipe(plan, batches, recipeId);
+      setSavedPlan(next.plan);
+      setBatches(next.batches);
+    },
+    [plan, batches, setSavedPlan, setBatches],
+  );
+
   const finishBatch = useCallback(
     (id: string, today: string) => {
       const next = finishPlanBatch(plan, batches, id, today);
@@ -121,6 +133,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       saveBatch,
       repeatWeek,
       finishBatch,
+      removeRecipe,
       shopped,
       markShopped,
       unmarkShopped,
@@ -138,6 +151,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       saveBatch,
       repeatWeek,
       finishBatch,
+      removeRecipe,
       shopped,
       markShopped,
       unmarkShopped,

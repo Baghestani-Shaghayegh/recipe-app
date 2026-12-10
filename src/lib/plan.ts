@@ -105,6 +105,19 @@ export function setMeal(
   return Object.keys(dayPlan).length ? { ...otherDays, [day]: dayPlan } : otherDays;
 }
 
+/** A recipe was deleted: its meals and meal prep batches go too. */
+export function removeRecipe(
+  plan: MealPlan,
+  batches: Batch[],
+  recipeId: string,
+): { plan: MealPlan; batches: Batch[] } {
+  let next = plan;
+  for (const [day, meals] of Object.entries(plan))
+    for (const [meal, id] of Object.entries(meals))
+      if (id === recipeId) next = setMeal(next, day, meal as Meal, undefined);
+  return { plan: next, batches: batches.filter((b) => b.recipeId !== recipeId) };
+}
+
 /** Every meal planned on the given days, in day and meal order. */
 export function plannedMeals(plan: MealPlan, days: string[]): PlannedMeal[] {
   return days.flatMap((day) =>

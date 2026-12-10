@@ -1,5 +1,6 @@
 import { guessSection, SECTION_LABELS, type StoreSection } from './foods';
 import { parseIngredientList, type Ingredient } from './ingredients';
+import { kitchenRound } from './units';
 import { findFood } from './nutrition';
 import {
   alwaysOnHand,
@@ -34,6 +35,7 @@ const PLURAL_UNITS: Record<string, string> = {
 };
 
 const FRACTIONS: [number, string][] = [
+  [0.125, '⅛'],
   [0.25, '¼'],
   [1 / 3, '⅓'],
   [0.5, '½'],
@@ -278,7 +280,7 @@ function formatPart(cls: Unit, part: Part): string {
     // "1500 g" reads better as "1.5 kg" (a meal prep batch adds up fast).
     if (unit === 'g' && part.amount >= 1000) return `${formatAmount(part.amount / 1000)} kg`;
     if (unit === 'ml' && part.amount >= 1000) return `${formatAmount(part.amount / 1000)} l`;
-    return withUnit(part.amount, unit);
+    return withUnit(kitchenRound(part.amount, unit || undefined), unit);
   }
   // Mixed units of the same kind: add up in grams or millilitres.
   if (cls === 'mass')

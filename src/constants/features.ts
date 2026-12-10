@@ -31,7 +31,7 @@ export const Features = {
   /** Heart and star rating on recipes. */
   favoritesAndRatings: false,
   /** Metric / US cups switch on recipe pages. */
-  unitSwitch: false,
+  unitSwitch: true,
   /** "No buttermilk? Try ..." under missing ingredients. */
   substitutions: false,
   /** "You might like" suggestions. */

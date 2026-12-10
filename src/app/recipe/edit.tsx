@@ -45,10 +45,10 @@ function parseDecimal(text: string): number | undefined {
 const numText = (n: number | undefined) => (n === undefined ? '' : String(n));
 
 const NUTRIENT_FIELDS = [
-  { key: 'kcal', label: 'Calories', placeholder: '350' },
-  { key: 'protein', label: 'Protein (g)', placeholder: '20' },
-  { key: 'carbs', label: 'Carbs (g)', placeholder: '40' },
-  { key: 'fat', label: 'Fat (g)', placeholder: '12' },
+  { key: 'kcal', label: 'Calories' },
+  { key: 'protein', label: 'Protein (g)' },
+  { key: 'carbs', label: 'Carbs (g)' },
+  { key: 'fat', label: 'Fat (g)' },
 ] as const;
 type NutrientKey = (typeof NUTRIENT_FIELDS)[number]['key'];
 
@@ -227,7 +227,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
             setTitle(t);
             setError(undefined);
           }}
-          placeholder="Grandma’s apple pie"
+          placeholder="e.g. Grandma’s apple pie"
           autoFocus={!start}
         />
 
@@ -287,7 +287,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
           hint="Separate with commas"
           value={tags}
           onChangeText={setTags}
-          placeholder="vegetarian, quick, persian"
+          placeholder="e.g. vegetarian, quick"
           autoCapitalize="none"
         />
 
@@ -298,7 +298,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
               value={prep}
               onChangeText={setPrep}
               keyboardType="number-pad"
-              placeholder="10"
+              placeholder="min"
             />
           </View>
           <View style={styles.number}>
@@ -307,7 +307,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
               value={cook}
               onChangeText={setCook}
               keyboardType="number-pad"
-              placeholder="30"
+              placeholder="min"
             />
           </View>
           <View style={styles.number}>
@@ -316,7 +316,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
               value={servings}
               onChangeText={setServings}
               keyboardType="number-pad"
-              placeholder="4"
+              placeholder="e.g. 4"
             />
           </View>
         </View>
@@ -327,7 +327,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
           value={ingredients}
           onChangeText={setIngredients}
           multiline
-          placeholder={'2 cups flour\n1 tsp salt\n3 eggs'}
+          placeholder={'e.g.\n2 cups flour\n1 tsp salt'}
         />
 
         {ingredientLines.length ? (
@@ -356,7 +356,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
           value={steps}
           onChangeText={setSteps}
           multiline
-          placeholder={'Preheat the oven to 180°C.\nMix the dry ingredients.'}
+          placeholder={'e.g.\nPreheat the oven to 180°C.'}
         />
 
         <View style={styles.group}>
@@ -377,7 +377,9 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
                     setError(undefined);
                   }}
                   keyboardType="decimal-pad"
-                  placeholder={f.placeholder}
+                  placeholder={
+                    estimate.countedCount ? `about ${Math.round(estimate.perServing[f.key])}` : ''
+                  }
                 />
               </View>
             ))}
@@ -389,7 +391,7 @@ function EditForm({ existing, imported }: { existing?: Recipe; imported?: Recipe
           value={notes}
           onChangeText={setNotes}
           multiline
-          placeholder="Use less sugar next time"
+          placeholder="e.g. Use less sugar next time"
         />
 
         <Field

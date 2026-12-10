@@ -2,8 +2,8 @@ export type UnitSystem = 'original' | 'metric' | 'us';
 
 export const UNIT_SYSTEMS: { id: UnitSystem; label: string }[] = [
   { id: 'original', label: 'As written' },
-  { id: 'metric', label: 'Metric' },
-  { id: 'us', label: 'US cups' },
+  { id: 'metric', label: 'Metric (g, ml)' },
+  { id: 'us', label: 'US (cups, oz)' },
 ];
 
 const ML: Record<string, number> = { tsp: 4.93, tbsp: 14.79, cup: 236.6, ml: 1, l: 1000 };
@@ -28,6 +28,28 @@ function snapToMeasure(n: number): number {
   return whole + nearest;
 }
 
+const SPOONS = new Set(['cup', 'tbsp', 'tsp']);
+
+/**
+ * Rounds a scaled amount the way a cookbook writes it: 2.4 cups -> 2⅓ cups, 0.6 tsp -> ½ tsp,
+ * 237 g -> 235 g, 2.4 onions -> 2½ onions. Units it doesn't know are treated as counts.
+ */
+export function kitchenRound(amount: number, unit: string | undefined): number {
+  if (!(amount > 0)) return amount;
+  if (unit && SPOONS.has(unit)) {
+    if (amount < 0.25) return Math.max(0.125, Math.round(amount * 8) / 8);
+    // Cups come in thirds and quarters; spoons in halves and quarters.
+    return unit === 'cup' ? snapToMeasure(amount) : Math.round(amount * 4) / 4;
+  }
+  if (unit === 'g' || unit === 'ml') return amount < 1 ? amount : roundNice(amount);
+  if (unit === 'kg' || unit === 'l')
+    return amount >= 10 ? Math.round(amount) : Math.round(amount * 20) / 20;
+  if (unit === 'oz')
+    return amount >= 10 ? Math.round(amount) : Math.max(0.5, Math.round(amount * 2) / 2);
+  if (unit === 'lb') return Math.max(0.25, snapToMeasure(amount));
+  return amount >= 3 ? Math.round(amount) : Math.max(0.5, Math.round(amount * 2) / 2);
+}
+
 /** Converts an amount to the other system; units that aren't weights or volumes are left alone. */
 export function convertAmount(
   amount: number,
@@ -36,6 +58,8 @@ export function convertAmount(
 ): { amount: number; unit: string | undefined } {
   if (system === 'original' || !unit) return { amount, unit };
   if (ML[unit]) {
+    // Teaspoons and tablespoons are used in metric kitchens too: "1 tsp", not "5 ml".
+    if (system === 'metric' && (unit === 'tsp' || unit === 'tbsp')) return { amount, unit };
     const ml = amount * ML[unit];
     if (system === 'metric') {
       return ml >= 1000

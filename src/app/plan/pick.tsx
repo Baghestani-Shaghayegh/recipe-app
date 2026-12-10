@@ -70,7 +70,10 @@ export default function PickMealScreen() {
   });
 
   // With leftovers in the fridge, those come first: eating them is what keeps food from waste.
-  const [tab, setTab] = useState<'fridge' | 'recipes'>(leftovers.length ? 'fridge' : 'recipes');
+  // Not for a snack, though: leftovers are full meals, so snacks open on the recipes.
+  const [tab, setTab] = useState<'fridge' | 'recipes'>(
+    leftovers.length && meal !== 'snack' ? 'fridge' : 'recipes',
+  );
   const showFridge = tab === 'fridge' && leftovers.length > 0;
 
   const banner = (

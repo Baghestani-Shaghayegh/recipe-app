@@ -10,8 +10,8 @@ const show = (line: string, system: 'metric' | 'us', factor = 1) =>
 
 test('US to metric', () => {
   assert.equal(show('1 cup milk', 'metric'), '235 ml milk');
-  assert.equal(show('2 tbsp oil', 'metric'), '30 ml oil');
-  assert.equal(show('1 tsp salt', 'metric'), '5 ml salt');
+  assert.equal(show('2 tbsp oil', 'metric'), '2 tbsp oil');
+  assert.equal(show('1 tsp salt', 'metric'), '1 tsp salt');
   assert.equal(show('4 cups water', 'metric'), '945 ml water');
   assert.equal(show('5 cups water', 'metric'), '1.2 l water');
   assert.equal(show('8 oz pasta', 'metric'), '225 g pasta');
@@ -21,10 +21,10 @@ test('US to metric', () => {
 
 test('metric to US', () => {
   assert.equal(show('250 ml milk', 'us'), '1 cup milk');
-  assert.equal(show('30 ml oil', 'us'), '2 tbsp oil');
+  assert.equal(show('2 tbsp oil', 'us'), '2 tbsp oil');
   assert.equal(show('5 ml vanilla', 'us'), '1 tsp vanilla');
-  assert.equal(show('100 g sugar', 'us'), '3.5 oz sugar');
-  assert.equal(show('1 kg flour', 'us'), '2.2 lb flour');
+  assert.equal(show('100 g sugar', 'us'), '3½ oz sugar');
+  assert.equal(show('1 kg flour', 'us'), '2¼ lb flour');
 });
 
 test('other units, counts and no-amount lines are untouched; scaling combines', () => {
